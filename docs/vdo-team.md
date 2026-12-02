@@ -1,6 +1,6 @@
 # VDO team pilot
 
-Use the real `autcir/vdo` checkout. In VDO attach its local clone to a project, select it in the new mission composer and choose Codex CLI. The runtime starts a Herdr workspace for the mission and records its native pane, source branch, base SHA and detached worktree. The worktree starts from the committed HEAD, so publish or explicitly commit changes you want another agent to see before starting a new mission.
+Use the real `autcir/vdo` checkout. In VDO create a project and use **Repositories → Attach Local Workspace** to select the clone, select it in the new mission composer and choose Codex CLI. The runtime starts a Herdr workspace for the mission and records its native pane, source branch, base SHA and detached worktree. The worktree starts from the committed HEAD, so publish or explicitly commit changes you want another agent to see before starting a new mission.
 
 ## First launch on a new clone
 

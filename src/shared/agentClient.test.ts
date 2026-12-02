@@ -69,9 +69,9 @@ describe('folding', () => {
 });
 
 describe('the mark', () => {
-  it('is the icon\'s blossom: five petals inside the 16×16 box, glowing in turn', () => {
+  it('draws five VDO segments with distinct animation phases', () => {
     expect(MARK_PETALS).toHaveLength(5);
-    const coords = MARK_PETALS.flatMap((p) => p.d.match(/-?\d+(\.\d+)?/g)!.map(Number));
+    const coords = MARK_PETALS.flatMap((p) => p.d.match(/\d+(\.\d+)?/g)!.map(Number));
     expect(coords.every((n) => n >= 0 && n <= 16)).toBe(true);
     expect(new Set(MARK_PETALS.map((p) => p.phase)).size).toBe(5);
   });

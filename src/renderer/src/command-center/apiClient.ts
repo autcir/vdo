@@ -409,6 +409,12 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+  async chooseAndAttachLocalRepository(projectId: string) {
+    const editor = window.yoji?.workspaceEditor;
+    const localPath = editor ? await editor.chooseRepository() : undefined;
+    if (localPath === null) return null;
+    return api.attachLocalRepository({ projectId, ...(localPath ? { localPath } : { useWorkspaceRoot: true }) });
+  },
   indexRepository: (repositoryId: string, excludePatterns?: string[]) =>
     request<{ repository: Repository; index: ProjectIntelligenceIndex; memoryEntry: MemoryEntry }>(
       `/repositories/${encodeURIComponent(repositoryId)}/index`,

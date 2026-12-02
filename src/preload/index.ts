@@ -18,6 +18,7 @@ const bridge: YojiBridge = {
     jobs: () => ipcRenderer.invoke('workspace-editor:jobs'),
     run: (command) => ipcRenderer.invoke('workspace-editor:run', command),
     stop: (id) => ipcRenderer.invoke('workspace-editor:stop', id),
+    chooseRepository: () => ipcRenderer.invoke('workspace-editor:choose-repository'),
     openFolder: (hint) => ipcRenderer.invoke('workspace-editor:open', hint),
     list: (path) => ipcRenderer.invoke('workspace-editor:list', path),
     read: (path) => ipcRenderer.invoke('workspace-editor:read', path),

@@ -136,10 +136,9 @@ export function ProjectIntelligencePanel({
   async function handleAttachWorkspace(): Promise<void> {
     setAttaching(true);
     try {
-      const { repository, alreadyAttached } = await api.attachLocalRepository({
-        projectId: project.id,
-        useWorkspaceRoot: true,
-      });
+      const result = await api.chooseAndAttachLocalRepository(project.id);
+      if (!result) return;
+      const { repository, alreadyAttached } = result;
       await onRefreshGlobal();
       await loadIntelligence();
       setSelectedRepoId(repository.id);

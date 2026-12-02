@@ -171,7 +171,9 @@ export function ProjectsReposView({
     }
     setBusy(true);
     try {
-      const { repository } = await api.attachLocalRepository({ projectId: targetProject, useWorkspaceRoot: true });
+      const result = await api.chooseAndAttachLocalRepository(targetProject);
+      if (!result) return;
+      const { repository } = result;
       setSelectedRepoId(repository.id);
       await onRefresh();
       onToast(`Attached local repository ${repository.fullName}`);

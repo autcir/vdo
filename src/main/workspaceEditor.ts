@@ -71,6 +71,13 @@ export function registerWorkspaceEditor(isMain: (window: BrowserWindow | null) =
     }
   }
 
+  ipcHandle('workspace-editor:choose-repository', async ({ sender }) => {
+    const window = BrowserWindow.fromWebContents(sender);
+    if (!window || !isMain(window)) throw new Error('Repository selection is available in the main window.');
+    const result = await dialog.showOpenDialog(window, { title: 'Choose a local Git repository', properties: ['openDirectory'] });
+    return result.canceled || !result.filePaths[0] ? null : realpathSync(result.filePaths[0]);
+  });
+
   ipcHandle('workspace-editor:open', async ({ sender }, hint: unknown) => {
     const window = BrowserWindow.fromWebContents(sender);
     if (!window || !isMain(window)) throw new Error('The editor is available in the main window.');

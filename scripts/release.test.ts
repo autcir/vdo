@@ -30,7 +30,7 @@ describe('buildConfig', () => {
 
   it('keeps private and local builds as they are', () => {
     expect(buildConfig({}, PRIVATE)).toEqual({ release: false, appId: PRIVATE.appId, signIdentity: PRIVATE.signIdentity, teamId: '' });
-    expect(buildConfig({ YOJI_TEAM_ID: TEAM }, {})).toEqual({ release: false, appId: 'dev.yoji.app', signIdentity: '', teamId: '' });
+    expect(buildConfig({ YOJI_TEAM_ID: TEAM }, {})).toEqual({ release: false, appId: 'dev.vdo.desktop', signIdentity: '', teamId: '' });
   });
 
   it('refuses the release id outside a release', () => {
@@ -48,7 +48,7 @@ describe('releaseProblem', () => {
   });
 
   it('refuses any other app id', () => {
-    expect(releaseProblem({ ...ok, appId: 'dev.yoji.app' })).toMatch(/Releases ship as/);
+    expect(releaseProblem({ ...ok, appId: 'dev.vdo.desktop' })).toMatch(/Releases ship as/);
     expect(releaseProblem({ ...ok, appId: PRIVATE.appId })).toMatch(/Releases ship as/);
   });
 

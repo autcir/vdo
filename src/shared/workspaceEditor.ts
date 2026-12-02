@@ -26,6 +26,7 @@ export interface WorkspaceEditorBridge {
   jobs(): Promise<WorkspaceJob[]>;
   run(command: WorkspaceCommand): Promise<void>;
   stop(id: string): Promise<void>;
+  chooseRepository(): Promise<string | null>;
   openFolder(hint?: string): Promise<string | null>;
   list(path: string): Promise<WorkspaceEntry[]>;
   read(path: string): Promise<WorkspaceText>;
