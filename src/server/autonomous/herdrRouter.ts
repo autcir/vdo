@@ -17,11 +17,13 @@ import {
   getHerdrCliCatalogAsync,
   probeHerdrRuntime,
   sendPromptToHerdrPane,
+  respondToMissionMcpPrompt,
   spawnHerdrPane,
   stopHerdrPane,
+  type MissionMcp,
 } from '../integrations/herdr';
 import { createMissionWorktree, inspectMissionDiff, removeCleanMissionWorktree } from '../integrations/missionWorktree';
-import { redactSecrets } from '../security';
+import { redactSecrets, validateAndResolveExternalUrl } from '../security';
 import type { CommandCenterStore, StoredUser } from '../store';
 
 interface AuthedHerdrRequest extends Request {
@@ -50,6 +52,7 @@ function launchMission(input: {
   cliBinary: string;
   cwd: string;
   prompt?: string;
+  mcp?: MissionMcp;
   repositoryName?: string;
   vertical?: { name: string; operatingInstructions: string; completionCriteria: string[] };
 }) {
@@ -74,6 +77,7 @@ function launchMission(input: {
     paneId: input.paneId,
     cliBinary: input.cliBinary,
     workingDirectory: worktree.workingDirectory,
+    mcp: input.mcp,
     initialPrompt: input.prompt ? `${context}\n\nTask: ${input.prompt.slice(0, Math.max(0, 3990 - context.length))}` : undefined,
   });
   if (!result.nativePaneId) worktree.removeIfClean();
@@ -342,7 +346,7 @@ export function createHerdrFabricRouter(store: CommandCenterStore, helpers: Herd
   });
 
   // 4. Spawn a single Herdr CLI session (policy-governed)
-  router.post('/autonomous/herdr/sessions', requirePerm('runs:manage', 'herdr_session'), (req: AuthedHerdrRequest, res) => {
+  router.post('/autonomous/herdr/sessions', requirePerm('runs:manage', 'herdr_session'), async (req: AuthedHerdrRequest, res) => {
     const started = Date.now();
     const user = req.autcirUser!;
     const state = store.getState();
@@ -404,6 +408,29 @@ export function createHerdrFabricRouter(store: CommandCenterStore, helpers: Herd
       return;
     }
 
+    let mcp: MissionMcp | undefined;
+    if (req.body?.mcp !== undefined) {
+      const tools: unknown = req.body.mcp?.tools;
+      const integration = state.integrations.find((item) => item.id === 'mcp');
+      if (profile.id !== 'codex-cli' || !repo?.localPath || !integration?.endpointUrl ||
+        integration.status !== 'connected' || req.body.mcp?.endpoint !== integration.endpointUrl || store.getIntegrationSecret('mcp') ||
+        !Array.isArray(tools) || tools.length < 1 || tools.length > 10 ||
+        !tools.every((tool) => typeof tool === 'string' && /^[a-zA-Z0-9_.-]{1,160}$/.test(tool) && integration.discoveredTools?.includes(tool))) {
+        res.status(400).json({ error: 'Select verified tools from a public MCP endpoint for a direct Codex mission on a local repository.' });
+        return;
+      }
+      const endpoint = integration.endpointUrl;
+      const allowedTools = integration.discoveredTools;
+      const resolved = await validateAndResolveExternalUrl(endpoint);
+      if (!resolved.ok || resolved.url.protocol !== 'https:' || resolved.url.search || resolved.url.hash ||
+        integration.endpointUrl !== endpoint || integration.discoveredTools !== allowedTools || integration.status !== 'connected' ||
+        store.getIntegrationSecret('mcp')) {
+        res.status(400).json({ error: 'The MCP endpoint changed or is not a public HTTPS URL without credentials.' });
+        return;
+      }
+      mcp = { endpoint, tools: [...new Set(tools as string[])] };
+    }
+
     // Confine working directory to attached local repo or current workspace root
     const cwd = repo?.localPath && existsSync(resolve(repo.localPath))
       ? resolve(repo.localPath)
@@ -411,7 +438,7 @@ export function createHerdrFabricRouter(store: CommandCenterStore, helpers: Herd
 
     const paneId = `herdr-${profile.id.slice(0, 10)}-${randomUUID().slice(0, 6)}`.replace(/[^a-zA-Z0-9._-]/g, '-');
     const spawnRes = launchMission({
-      paneId, cliBinary: profile.binary, cwd, prompt: initialPrompt,
+      paneId, cliBinary: profile.binary, cwd, prompt: initialPrompt, mcp,
       repositoryName: repo?.fullName,
       vertical: state.verticals.find((vertical) => vertical.id === verticalId),
     });
@@ -434,6 +461,7 @@ export function createHerdrFabricRouter(store: CommandCenterStore, helpers: Herd
       planId,
       title,
       state: spawnRes.state,
+      missionMcpTools: mcp?.tools,
       lastPrompt: initialPrompt ? redactSecrets(initialPrompt) : undefined,
       terminalBuffer: [
         { timestamp: ts, stream: 'system', text: `[Herdr Fabric] Session ${paneId} · CLI=${profile.name} (${profile.supportTier}) · cwd=${spawnRes.workingDirectory}` },
@@ -503,6 +531,32 @@ export function createHerdrFabricRouter(store: CommandCenterStore, helpers: Herd
     store.save();
 
     res.json({ session, dispatch: sendRes });
+  });
+
+  router.post('/autonomous/herdr/sessions/:id/mcp-approval', requirePerm('runs:manage', 'herdr_session'), (req: AuthedHerdrRequest, res) => {
+    const user = req.autcirUser!;
+    const session = store.getState().herdrSessions.find((item) => item.id === paramStr(req.params.id));
+    if (!session) { res.status(404).json({ error: 'Herdr session not found.' }); return; }
+    if (session.projectId && !canAccessProjectId(user, session.projectId)) {
+      denyProjectAccess(user, res, 'herdr_session', session.id, session.projectId);
+      return;
+    }
+    const { tool, decision } = req.body ?? {};
+    if (session.cliId !== 'codex-cli' || session.state === 'stopped' || typeof tool !== 'string' ||
+      !session.missionMcpTools?.includes(tool) || (decision !== 'allow' && decision !== 'deny')) {
+      res.status(400).json({ error: 'Invalid mission tool approval.' });
+      return;
+    }
+    if (!respondToMissionMcpPrompt(session.paneId, tool, decision)) {
+      res.status(409).json({ error: 'The approval prompt changed. Capture the terminal again.' });
+      return;
+    }
+    store.appendAudit({
+      actorUserId: user.id, actorEmail: user.email, actorRole: user.role,
+      action: 'herdr:mcp_approval', resourceType: 'herdr_session', resourceId: session.id,
+      outcome: 'success', details: `${decision} once for vdo_mission.${tool}`,
+    });
+    res.json({ ok: true });
   });
 
   // 6. Capture / poll terminal output from Herdr pane

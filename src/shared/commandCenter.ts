@@ -1659,6 +1659,7 @@ export interface HerdrSession {
   agentId?: string;
   title: string;
   state: HerdrSessionState;
+  missionMcpTools?: string[];
   lastPrompt?: string;
   terminalBuffer: HerdrTerminalLine[];
   structuredEvidence?: HerdrStructuredEvidence;

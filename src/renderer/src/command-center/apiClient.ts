@@ -747,6 +747,7 @@ export const api = {
     planId?: string;
     title?: string;
     initialPrompt?: string;
+    mcp?: { endpoint: string; tools: string[] };
   }) =>
     request<{ session: HerdrSession }>('/autonomous/herdr/sessions', {
       method: 'POST',
@@ -757,6 +758,10 @@ export const api = {
       `/autonomous/herdr/sessions/${encodeURIComponent(sessionId)}/send`,
       { method: 'POST', body: JSON.stringify({ prompt }) },
     ),
+  respondToMissionMcp: (sessionId: string, tool: string, decision: 'allow' | 'deny') =>
+    request<{ ok: boolean }>(`/autonomous/herdr/sessions/${encodeURIComponent(sessionId)}/mcp-approval`, {
+      method: 'POST', body: JSON.stringify({ tool, decision }),
+    }),
   captureHerdrSessionOutput: (sessionId: string) =>
     request<{ session: HerdrSession; captureOk: boolean; notInstalled: boolean }>(
       `/autonomous/herdr/sessions/${encodeURIComponent(sessionId)}/capture`,

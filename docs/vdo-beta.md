@@ -31,3 +31,11 @@ The candidate still needs managed third-party extension installation, wider lang
 - **GitHub & Docker → Updates** checks the public release channel and links to a newer compatible installer. Installation remains manual.
 
 The candidate still requires an end-to-end live GitHub PR check, a third-party MCP runtime and installation manager, an Open VSX extension host, and signed automatic updates.
+
+## Candidate 0.1.5-beta.4
+
+For a direct Codex mission on a local Git repository, verify an anonymous public HTTPS MCP endpoint in **GitHub & Docker → MCP Registry**. In the mission, choose **Run directly**, select **Codex CLI**, open **MCP tools for this mission**, and check the tools to expose. Only the selected tools are passed to this Codex process. Use **Capture** in the terminal if Codex requests input, then choose **Allow once** or **Deny** for the visible tool prompt. Disconnecting the endpoint prevents new missions from selecting it. Stop a running mission to end its access.
+
+This flow supports anonymous Streamable HTTP. Agent-side credentials and third-party executable installs require a separate runtime integration.
+
+With Herdr running and Codex signed in, replay the anonymous MCP test with `node --import tsx scripts/vdo-live-herdr.mjs --mcp`.

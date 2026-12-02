@@ -357,11 +357,14 @@ export function runHerdrCliCommand(
   }
 }
 
+export interface MissionMcp { endpoint: string; tools: string[] }
+
 export function spawnHerdrPane(input: {
   paneId: string;
   cliBinary: string;
   workingDirectory: string;
   initialPrompt?: string;
+  mcp?: MissionMcp;
 }): {
   ok: boolean;
   executionMode: 'live_herdr_cli' | 'herdr_not_installed';
@@ -391,7 +394,12 @@ export function spawnHerdrPane(input: {
     if (typeof workspaceId === 'string' && /^w[A-Za-z0-9]+$/.test(workspaceId)) runHerdrCliCommand(['workspace', 'close', workspaceId]);
     return failed('Herdr did not return a usable pane ID.');
   }
-  const started = runHerdrCliCommand(['agent', 'start', input.paneId, '--kind', agentKind, '--pane', nativePaneId, '--timeout', '30000'], 35000);
+  const args = ['agent', 'start', input.paneId, '--kind', agentKind, '--pane', nativePaneId, '--timeout', '30000'];
+  if (input.mcp && agentKind === 'codex') args.push('--',
+    '-c', `mcp_servers.vdo_mission.url=${JSON.stringify(input.mcp.endpoint)}`,
+    '-c', `mcp_servers.vdo_mission.enabled_tools=${JSON.stringify(input.mcp.tools)}`,
+    '-c', 'mcp_servers.vdo_mission.required=true');
+  const started = runHerdrCliCommand(args, 35000);
   if (!started.ok) {
     runHerdrCliCommand(['pane', 'close', nativePaneId]);
     return failed(started.stderr || 'Herdr did not detect a ready agent.');
@@ -426,6 +434,16 @@ export function sendPromptToHerdrPane(
     ok: res.ok,
     detail: res.ok ? res.stdout || `Dispatched prompt to Herdr pane ${paneId}` : res.stderr,
   };
+}
+
+export function respondToMissionMcpPrompt(paneId: string, tool: string, decision: 'allow' | 'deny') {
+  if (!HERDR_PANE_ID.test(paneId) || !/^[a-zA-Z0-9_.-]{1,160}$/.test(tool)) return false;
+  const screen = runHerdrCliCommand(['pane', 'read', paneId, '--source', 'visible', '--format', 'text'], 3000);
+  if (!screen.ok) return false;
+  const lines = screen.stdout.split(/\r?\n/).map((line) => line.trim());
+  if (!lines.includes(`Allow the vdo_mission MCP server to run tool "${tool}"?`) ||
+    !lines.some((line) => /^›\s*1\. Allow\s+Run the tool and continue$/.test(line))) return false;
+  return runHerdrCliCommand(['pane', 'send-keys', paneId, decision === 'allow' ? 'enter' : 'esc'], 3000).ok;
 }
 
 export function captureHerdrPaneOutput(

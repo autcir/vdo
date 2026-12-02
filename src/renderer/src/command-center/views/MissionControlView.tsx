@@ -221,6 +221,10 @@ export function MissionControlView({
   const [artifactComments, setArtifactComments] = useState<ArtifactComment[]>([]);
 
   // Composer & Terminal State
+  const [missionMcpTools, setMissionMcpTools] = useState<string[]>([]);
+  const [missionMcpEndpoint, setMissionMcpEndpoint] = useState('');
+  const [chosenMcpTools, setChosenMcpTools] = useState<string[]>([]);
+  const [mcpCheckMessage, setMcpCheckMessage] = useState('');
   const [composerMode, setComposerMode] = useState<ComposerMode>('planning');
   const [dockRepoId, setDockRepoId] = useState<string>('');
   const [dockCliId, setDockCliId] = useState<string>('claude-code');
@@ -501,7 +505,10 @@ export function MissionControlView({
           verticalId: selectedVerticalId,
           title: `${activeVertical?.code || 'AGT'} · ${promptText.slice(0, 64)}`,
           initialPrompt: promptText,
+          mcp: chosenMcpTools.length && missionMcpEndpoint && dockCliId === 'codex-cli'
+            ? { endpoint: missionMcpEndpoint, tools: chosenMcpTools } : undefined,
         });
+        setChosenMcpTools([]);
         setSelectedSessionId(res.session.id);
         setTerminalOpen(true);
         setDockPrompt('');
@@ -1108,6 +1115,11 @@ export function MissionControlView({
     }
   }
 
+  const pendingMcpTool = activeSession?.state === 'awaiting_input'
+    ? activeSession.missionMcpTools?.find((tool) => activeSession.terminalBuffer.slice(-50)
+      .some(({ stream, text }) => stream === 'stdout' && text.trim() === `Allow the vdo_mission MCP server to run tool "${tool}"?`))
+    : undefined;
+
   const composerElement = (compact: boolean) => (
     <AntigravityComposer
       compact={compact}
@@ -1566,6 +1578,29 @@ export function MissionControlView({
                     </label>}
                   </div>
                   {composerElement(false)}
+                  {composerMode === 'fast' && dockCliId === 'codex-cli' && dockRepoId && <details className="vdo-start-details">
+                    <summary>MCP tools for this mission</summary>
+                    <button type="button" className="cc-btn cc-btn-sm" onClick={() => {
+                      setChosenMcpTools([]);
+                      setMissionMcpTools([]);
+                      setMcpCheckMessage('Reading verified tools…');
+                      void api.getIntegrations().then(({ integrations }) => {
+                        const mcp = integrations.find((item) => item.id === 'mcp');
+                        const tools = mcp?.status === 'connected' && !mcp.hasSecret ? mcp.discoveredTools ?? [] : [];
+                        setMissionMcpTools(tools);
+                        setMissionMcpEndpoint(tools.length ? mcp?.endpointUrl ?? '' : '');
+                        setMcpCheckMessage(tools.length ? '' : 'Verify an anonymous HTTPS MCP connection in GitHub & Docker.');
+                      }).catch((error: unknown) => setMcpCheckMessage(String(error)));
+                    }}>Load verified tools</button>
+                    {mcpCheckMessage && <p role="status">{mcpCheckMessage}</p>}
+                    {missionMcpTools.length > 0 && <p>{missionMcpEndpoint}</p>}
+                    {missionMcpTools.map((tool) => <label key={tool} style={{ display: 'block' }}>
+                      <input type="checkbox" checked={chosenMcpTools.includes(tool)}
+                        disabled={chosenMcpTools.length >= 10 && !chosenMcpTools.includes(tool)}
+                        onChange={(event) => setChosenMcpTools((current) => event.target.checked
+                          ? [...current, tool] : current.filter((value) => value !== tool))} /> {tool}
+                    </label>)}
+                  </details>}
 
                   <details className="vdo-start-details">
                     <summary>Example tasks</summary>
@@ -2599,6 +2634,16 @@ export function MissionControlView({
                     )}
                   </div>
 
+                  {activeSession && pendingMcpTool && canManage && <div className="vdo-workspace-actions" role="group" aria-label="MCP approval">
+                    <span>Allow {pendingMcpTool}?</span>
+                    {(['allow', 'deny'] as const).map((decision) => <button key={decision} type="button" className="cc-btn cc-btn-sm"
+                      disabled={busy} onClick={() => {
+                        setBusy(true);
+                        void api.respondToMissionMcp(activeSession.id, pendingMcpTool, decision)
+                          .then(() => handleCaptureTerminal(activeSession.id))
+                          .catch((error: unknown) => onToast(String(error))).finally(() => setBusy(false));
+                      }}>{decision === 'allow' ? 'Allow once' : 'Deny'}</button>)}
+                  </div>}
                   {activeSession && (
                     <>
                       <div className="ag-terminal-body">
