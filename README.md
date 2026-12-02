@@ -1,8 +1,10 @@
 # VDO · Virtual DevOps
 
-VDO is an independent Apache-2.0 project based on [yoji](https://github.com/firecrawl/yoji). The Agent Manager brings Herdr sessions, plans, reviews and a Chromium preview together in one desktop workspace.
+VDO is a desktop IDE for local projects on Arch Linux and Omarchy. Open a folder, edit code, run your project, and inspect an agent's changes in a separate Git worktree.
 
-[Download for Arch and Omarchy](https://github.com/autcir/vdo/releases) · [Beta quickstart](docs/vdo-beta.md)
+[Download the beta](https://github.com/autcir/vdo/releases/tag/v0.1.5-beta.1) · [First project walkthrough](docs/vdo-beta.md) · [Report a bug](https://github.com/autcir/vdo/issues/new/choose)
+
+![VDO beta start screen with Open project and the agent composer](docs/vdo-beta-start.png)
 
 ## Run VDO desktop from source
 
