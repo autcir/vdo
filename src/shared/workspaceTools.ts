@@ -1,0 +1,15 @@
+export interface GitHubWorkspace {
+  repository: { nameWithOwner: string; url: string; description: string; hasIssuesEnabled: boolean };
+  pulls: { number: number; title: string; state: string; url: string }[];
+  issues: { number: number; title: string; state: string; url: string }[];
+  runs: { displayTitle: string; status: string; conclusion: string; url: string }[];
+}
+
+export interface DockerContainer {
+  ID: string;
+  Names: string;
+  Image: string;
+  State: string;
+  Status: string;
+  Ports: string;
+}

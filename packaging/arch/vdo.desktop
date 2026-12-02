@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=VDO · Virtual DevOps
+Comment=Development workspace with agents, editor, GitHub and Docker
+Comment[it]=Ambiente di sviluppo con agenti, editor, GitHub e Docker
+Exec=vdo
+TryExec=vdo
+Icon=vdo
+Terminal=false
+Categories=Development;IDE;
+StartupWMClass=yoji
+Keywords=VDO;DevOps;IDE;Docker;GitHub;Agents;

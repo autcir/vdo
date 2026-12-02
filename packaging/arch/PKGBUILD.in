@@ -1,0 +1,19 @@
+pkgname=vdo
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Virtual DevOps workspace for local development and coding agents'
+arch=('x86_64')
+url='https://github.com/autcir/yoji'
+license=('Apache-2.0')
+depends=('fuse2' 'gtk3' 'libnotify' 'nss' 'alsa-lib' 'libxtst' 'libxss' 'libsecret' 'libdrm' 'mesa' 'git')
+optdepends=('docker: local container tasks' 'docker-compose: Compose workspace tasks' 'github-cli: GitHub tools and clone')
+options=('!strip' '!debug')
+source=('VDO.AppImage' 'vdo' 'vdo.desktop' 'vdo.svg')
+noextract=('VDO.AppImage')
+
+package() {
+  install -Dm755 "$srcdir/VDO.AppImage" "$pkgdir/opt/vdo/VDO.AppImage"
+  install -Dm755 "$srcdir/vdo" "$pkgdir/usr/bin/vdo"
+  install -Dm644 "$srcdir/vdo.desktop" "$pkgdir/usr/share/applications/vdo.desktop"
+  install -Dm644 "$srcdir/vdo.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/vdo.svg"
+}
