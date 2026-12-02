@@ -47,3 +47,8 @@ export function compareReleaseVersions(left: number[], right: number[]) {
   const index = left.findIndex((value, i) => value !== right[i]);
   return index < 0 ? 0 : left[index] > right[index] ? 1 : -1;
 }
+
+
+export function workspaceAppImageNames(version: string): string[] {
+  return [`KEPLER-${version}-linux-x86_64.AppImage`, `VDO-${version}-linux-x86_64.AppImage`];
+}

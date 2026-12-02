@@ -1,4 +1,4 @@
-import { compareReleaseVersions, releaseVersion } from '../shared/workspaceTools';
+import { compareReleaseVersions, releaseVersion, workspaceAppImageNames } from '../shared/workspaceTools';
 import { execFile } from 'node:child_process';
 import { constants } from 'node:fs';
 import { chmod, copyFile, lstat, mkdtemp, realpath, rename, rm } from 'node:fs/promises';
@@ -23,10 +23,10 @@ export function registerVerifiedAppImageUpdate(isMain: (window: BrowserWindow | 
   let updating = false;
   let restartRequired = false;
   ipcHandle('workspace-update:install', async ({ sender }, input: unknown) => {
-    if (!isMain(BrowserWindow.fromWebContents(sender))) throw new Error('Open the VDO main window to update.');
-    if (restartRequired) throw new Error('Restart VDO to use the update already installed.');
+    if (!isMain(BrowserWindow.fromWebContents(sender))) throw new Error('Open the KEPLER main window to update.');
+    if (restartRequired) throw new Error('Restart KEPLER to use the update already installed.');
     if (updating) throw new Error('An update is already running.');
-    if (typeof input !== 'string' || input.length > 40) throw new Error('Invalid VDO version.');
+    if (typeof input !== 'string' || input.length > 40) throw new Error('Invalid KEPLER version.');
     const current = releaseVersion(app.getVersion());
     const next = releaseVersion(input);
     if (!current || !next || compareReleaseVersions(next, current) <= 0 ||
@@ -34,7 +34,7 @@ export function registerVerifiedAppImageUpdate(isMain: (window: BrowserWindow | 
 
     const target = launcherAppImage();
     if (!canReplaceLauncherAppImage()) {
-      throw new Error('Automatic replacement is available for the per-user VDO AppImage. Update Arch packages through pacman.');
+      throw new Error('Automatic replacement is available for the per-user KEPLER AppImage. Update Arch packages through pacman.');
     }
 
     updating = true;
@@ -52,14 +52,18 @@ export function registerVerifiedAppImageUpdate(isMain: (window: BrowserWindow | 
       try {
         await gh(['verify', tag]);
       } catch {
-        throw new Error('GitHub CLI could not verify an immutable VDO release. The installed AppImage was left intact.');
+        throw new Error('GitHub CLI could not verify an immutable KEPLER release. The installed AppImage was left intact.');
       }
       staging = await mkdtemp(join(dirname(target), '.update-'));
-      const name = `VDO-${input}-linux-x86_64.AppImage`;
+      const names = workspaceAppImageNames(input);
+      const { stdout } = await gh(['view', tag, '--json', 'assets']);
+      const release = JSON.parse(stdout) as { assets: { name: string }[] };
+      const name = names.find((expected) => release.assets.some((asset) => asset.name === expected));
+      if (!name) throw new Error('The verified release has no compatible KEPLER AppImage.');
       const candidate = join(staging, name);
       await gh(['download', tag, '--pattern', name, '--dir', staging], 180000);
       const downloaded = await lstat(candidate);
-      if (!downloaded.isFile() || downloaded.size > 400 * 1024 * 1024) throw new Error('Invalid VDO AppImage asset.');
+      if (!downloaded.isFile() || downloaded.size > 400 * 1024 * 1024) throw new Error('Invalid KEPLER AppImage asset.');
       await gh(['verify-asset', tag, candidate]);
       const latest = await lstat(target);
       if (latest.ino !== previous.ino || latest.mtimeMs !== previous.mtimeMs) {

@@ -61,9 +61,9 @@ if (debugSwitches.length) {
 // A second launch (a vdo:// link, a Markdown file, `yoji --quick-add`) hands its arguments to the running yoji
 // (second-instance below) and leaves at once. app.quit() would let it start up first, connect, schedule its own
 // notifications and open its own windows before it quit.
+app.setPath('userData', join(app.getPath('appData'), 'VDO'));
+app.setName('KEPLER');
 if (!app.requestSingleInstanceLock()) app.exit(0);
-
-app.setName('VDO');
 
 const mac = process.platform === 'darwin', windows = process.platform === 'win32', linux = process.platform === 'linux';
 // Windows files notifications and the taskbar button under this id; the installer's Start menu shortcut carries the same one.
@@ -340,7 +340,7 @@ function editAction(action: 'undo' | 'redo') {
 function buildMenu(): void {
   const template: MenuItemConstructorOptions[] = [
     {
-      label: 'yoji',
+      label: 'KEPLER',
       // Services and hiding apps are macOS's; Windows and Linux get About, Settings and Quit.
       submenu: [
         { role: 'about', label: t('shell.menu.about') },
@@ -599,7 +599,7 @@ void app.whenReady().then(() => {
     saveSettings({ launchAtLogin: false });
     applyLoginItem(false);
   }
-  if (!mac) app.setAboutPanelOptions({ applicationName: 'VDO — Virtual DevOps', applicationVersion: app.getVersion(), version: '', iconPath: appIcon() });
+  app.setAboutPanelOptions({ applicationName: 'KEPLER by AutCir', applicationVersion: app.getVersion(), version: '', iconPath: appIcon() });
   buildMenu();
   tray = new Tray(glyph());
   // Linux trays differ in what a click does and can't say where the icon is, so there a click opens yoji and the

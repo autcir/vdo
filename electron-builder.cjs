@@ -41,7 +41,7 @@ const bundled = [...withDependencies(Object.keys(require('./package.json').depen
 
 module.exports = {
   appId,
-  productName: 'VDO',
+  productName: 'KEPLER',
   directories: {
     output: 'dist',
     buildResources: 'resources',
@@ -87,7 +87,7 @@ module.exports = {
   asarUnpack: ['resources/icon.png', 'resources/vdo.png', 'node_modules/node-pty/**/*'],
   npmRebuild: false,
   // vdo://<agent>?board=…&chat=… opens an agent chat from outside the app.
-  protocols: [{ name: 'VDO', schemes: ['vdo'] }],
+  protocols: [{ name: 'KEPLER', schemes: ['vdo'] }],
   afterPack: 'scripts/sign.cjs',
   publish: release ? github : null,
   mac: {
@@ -96,6 +96,7 @@ module.exports = {
       { target: 'zip', arch: 'arm64' },
     ],
     category: 'public.app-category.productivity',
+    artifactName: 'KEPLER-${version}-${arch}-mac.${ext}',
     icon: 'resources/icon.icns',
     darkModeSupport: true,
     // afterPack signs with the configured identity and hardened runtime on Macs with that certificate, and
@@ -113,7 +114,7 @@ module.exports = {
       // Show session notifications as alerts so Open and Snooze stay on screen.
       NSUserNotificationAlertStyle: 'alert',
       // yoji Agent's mic. The hardened runtime also needs the audio-input entitlement.
-      NSMicrophoneUsageDescription: 'yoji uses the microphone only while you dictate to yoji Agent.',
+      NSMicrophoneUsageDescription: 'KEPLER uses the microphone only while you dictate to its assistant.',
       // Markdown files open in yoji's Documents (main/markdownFiles.ts): Open With lists yoji, and Get Info → Open
       // with → Change All makes it the default. The imported type covers Macs where no other app declares Markdown.
       CFBundleDocumentTypes: [{
@@ -133,7 +134,8 @@ module.exports = {
     },
   },
   dmg: {
-    title: 'VDO',
+    artifactName: 'KEPLER-${version}-${arch}.${ext}',
+    title: 'KEPLER',
   },
   win: {
     target: [{ target: 'nsis', arch: 'x64' }],
@@ -143,7 +145,7 @@ module.exports = {
   },
   nsis: {
     artifactName: '${productName}-${version}-win-${arch}-setup.${ext}',
-    shortcutName: 'VDO',
+    shortcutName: 'KEPLER',
   },
   linux: {
     target: [
@@ -154,12 +156,14 @@ module.exports = {
     // Sized PNGs for the hicolor theme, which has no 1024x1024 folder, so icon.png alone leaves the launcher blank.
     icon: 'resources/icons',
     category: 'Office',
-    synopsis: 'Tasks, calendar and agents in one window',
-    maintainer: 'VDO <autcir@users.noreply.github.com>',
-    vendor: 'VDO',
+    synopsis: 'AI Engineering Command Center',
+    maintainer: 'AutCir <autcir@users.noreply.github.com>',
+    vendor: 'AutCir',
     fileAssociations: markdown,
     publish: null,
   },
+  deb: { artifactName: 'kepler_${version}_${arch}.${ext}' },
+  rpm: { artifactName: 'kepler-${version}.${arch}.${ext}' },
   appImage: {
     artifactName: '${productName}-${version}-linux-${arch}.${ext}',
   },

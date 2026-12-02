@@ -6,7 +6,7 @@ import { avatarSources } from '../../shared/avatarSize';
 import { isProjectIcon } from '../../shared/projectIcons';
 import type { Status } from '../../shared/types';
 import { PROJECT_GLYPHS } from './projectGlyphs';
-import logo from './assets/logo.png';
+import logo from './assets/kepler/symbol-small.svg';
 
 const W14 = { width: 14, height: 14, viewBox: '0 0 14 14' };
 

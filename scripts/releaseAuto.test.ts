@@ -107,24 +107,24 @@ describe('publishing a draft', () => {
   });
 
   it('refuses a file that is not the one that was built', () => {
-    const swapped = assets.map((a) => (a.name === 'yoji_0.1.1_amd64.deb' ? { ...a, digest: `sha256:${sha256('something else')}` } : a));
-    expect(publishProblem({ ...ready, release: { isDraft: true, assets: swapped } })).toMatch(/^yoji_0\.1\.1_amd64\.deb on the draft \(sha256:[0-9a-f]{64}\) isn't the file that was built/);
+    const swapped = assets.map((a) => (a.name === 'kepler_0.1.1_amd64.deb' ? { ...a, digest: `sha256:${sha256('something else')}` } : a));
+    expect(publishProblem({ ...ready, release: { isDraft: true, assets: swapped } })).toMatch(/^kepler_0\.1\.1_amd64\.deb on the draft \(sha256:[0-9a-f]{64}\) isn't the file that was built/);
     const noDigest = assets.map((a) => (a.name === 'latest-mac.yml' ? { ...a, digest: null } : a));
     expect(publishProblem({ ...ready, release: { isDraft: true, assets: noDigest } })).toMatch(/^latest-mac\.yml on the draft \(no digest\)/);
   });
 
   it('refuses a version-free copy that differs from the download it copies', () => {
-    const swapped = assets.map((a) => (a.name === LATEST_FILES.windows ? { ...a, digest: `sha256:${sha256('yoji-0.1.0-win-x64-setup.exe')}` } : a));
+    const swapped = assets.map((a) => (a.name === LATEST_FILES.windows ? { ...a, digest: `sha256:${sha256('KEPLER-0.1.0-win-x64-setup.exe')}` } : a));
     expect(publishProblem({ ...ready, release: { isDraft: true, assets: swapped } })).toMatch(/^yoji-win-x64-setup\.exe on the draft/);
   });
 
   it('refuses a file uploaded by anyone but the workflow (previews) or the maintainer (Mac files)', () => {
     const by = (name: string, login: string) => assets.map((a) => (a.name === name ? { ...a, uploader: { login } } : a));
     expect(publishProblem({ ...ready, release: { isDraft: true, assets: by('latest-mac.yml', 'sol-example') } })).toBe('latest-mac.yml was uploaded by sol-example, not mara-example');
-    expect(publishProblem({ ...ready, release: { isDraft: true, assets: by('yoji-0.1.1.x86_64.rpm', MAINTAINER) } })).toBe(
-      'yoji-0.1.1.x86_64.rpm was uploaded by mara-example, not github-actions[bot]',
+    expect(publishProblem({ ...ready, release: { isDraft: true, assets: by('kepler-0.1.1.x86_64.rpm', MAINTAINER) } })).toBe(
+      'kepler-0.1.1.x86_64.rpm was uploaded by mara-example, not github-actions[bot]',
     );
-    expect(publishProblem({ ...ready, release: { isDraft: true, assets: by('yoji-0.1.1-arm64.dmg', ACTIONS_BOT) } })).toMatch(/not mara-example$/);
+    expect(publishProblem({ ...ready, release: { isDraft: true, assets: by('KEPLER-0.1.1-arm64.dmg', ACTIONS_BOT) } })).toMatch(/not mara-example$/);
   });
 
   it('refuses a file that is not part of a release, or one nothing built', () => {
@@ -132,24 +132,25 @@ describe('publishing a draft', () => {
     expect(publishProblem({ ...ready, release: { isDraft: true, assets: extra } })).toBe("the draft carries latest-linux.yml, which isn't a file of the release");
     const files = releaseFiles('0.1.1');
     const noRpm = expectedAssets('0.1.1', { previews: built(files.previews.slice(0, 3)), mac: built(files.mac), maintainer: MAINTAINER });
-    expect(publishProblem({ ...ready, expected: noRpm })).toBe("nothing that was built matches yoji-0.1.1.x86_64.rpm, so it can't be checked");
+    expect(publishProblem({ ...ready, expected: noRpm })).toBe("nothing that was built matches kepler-0.1.1.x86_64.rpm, so it can't be checked");
   });
 
   it('expects the Mac files, the previews, the Mac feed and a version-free copy of each download', () => {
     expect(missingFiles('0.1.1', [])).toEqual([
-      'yoji-0.1.1-arm64.dmg',
-      'yoji-0.1.1-arm64-mac.zip',
-      'yoji-0.1.1-arm64-mac.zip.blockmap',
+      'KEPLER-0.1.1-arm64.dmg',
+      'KEPLER-0.1.1-arm64-mac.zip',
+      'KEPLER-0.1.1-arm64-mac.zip.blockmap',
       'latest-mac.yml',
-      'yoji-0.1.1-win-x64-setup.exe',
-      'yoji-0.1.1-linux-x86_64.AppImage',
-      'yoji_0.1.1_amd64.deb',
-      'yoji-0.1.1.x86_64.rpm',
+      'KEPLER-0.1.1-win-x64-setup.exe',
+      'KEPLER-0.1.1-linux-x86_64.AppImage',
+      'kepler_0.1.1_amd64.deb',
+      'kepler-0.1.1.x86_64.rpm',
       'yoji-mac-arm64.dmg',
       'yoji-win-x64-setup.exe',
       'yoji-linux-x86_64.AppImage',
       'yoji-linux-amd64.deb',
       'yoji-linux-x86_64.rpm',
+      'VDO-0.1.1-linux-x86_64.AppImage',
     ]);
   });
 });
@@ -171,7 +172,7 @@ describe('the Mac digests', () => {
   it('reads shasum -a 256 output, in text or binary mode', () => {
     const a = sha256('a');
     const b = sha256('b');
-    expect(parseDigests(`${a}  yoji-0.1.1-arm64.dmg\n${b} *latest-mac.yml\n`)).toEqual({ 'yoji-0.1.1-arm64.dmg': a, 'latest-mac.yml': b });
+    expect(parseDigests(`${a}  KEPLER-0.1.1-arm64.dmg\n${b} *latest-mac.yml\n`)).toEqual({ 'KEPLER-0.1.1-arm64.dmg': a, 'latest-mac.yml': b });
     expect(() => parseDigests('not a digest  latest-mac.yml\n')).toThrow(/not a sha256 line/);
   });
 
@@ -184,8 +185,8 @@ describe('the Mac digests', () => {
 
   it('match each version-free copy to the file it copies', () => {
     const expected = expectedFor('0.1.1');
-    expect(expected[LATEST_FILES.mac]).toEqual({ sha256: sha256('yoji-0.1.1-arm64.dmg'), uploader: MAINTAINER });
-    expect(expected[LATEST_FILES.deb]).toEqual({ sha256: sha256('yoji_0.1.1_amd64.deb'), uploader: ACTIONS_BOT });
+    expect(expected[LATEST_FILES.mac]).toEqual({ sha256: sha256('KEPLER-0.1.1-arm64.dmg'), uploader: MAINTAINER });
+    expect(expected[LATEST_FILES.deb]).toEqual({ sha256: sha256('kepler_0.1.1_amd64.deb'), uploader: ACTIONS_BOT });
     expect(assetProblem(draftAssets('0.1.1'), expected)).toBeNull();
   });
 });
@@ -381,10 +382,10 @@ else { console.error('unexpected gh ' + args.join(' ')); process.exit(1); }
   });
 
   it('publishes nothing when a preview on the draft differs from the run\'s artifact', () => {
-    const swapped = draftAssets('0.1.1').map((a) => (a.name === 'yoji-0.1.1-linux-x86_64.AppImage' ? { ...a, digest: `sha256:${sha256('swapped')}` } : a));
+    const swapped = draftAssets('0.1.1').map((a) => (a.name === 'KEPLER-0.1.1-linux-x86_64.AppImage' ? { ...a, digest: `sha256:${sha256('swapped')}` } : a));
     const res = run({ assets: swapped });
     expect(res).toMatchObject({ status: 1, published: [] });
-    expect(res.stderr).toMatch(/yoji-0\.1\.1-linux-x86_64\.AppImage on the draft .* isn't the file that was built .*, so nothing was published\./);
+    expect(res.stderr).toMatch(/KEPLER-0\.1\.1-linux-x86_64\.AppImage on the draft .* isn't the file that was built .*, so nothing was published\./);
   });
 
   it('publishes nothing when a Mac file differs from what release:mac recorded, or it recorded nothing', () => {
@@ -409,10 +410,10 @@ else { console.error('unexpected gh ' + args.join(' ')); process.exit(1); }
   });
 
   it('fails loudly when a file changes between the check and publishing', () => {
-    const after = draftAssets('0.1.1').map((a) => (a.name === 'yoji_0.1.1_amd64.deb' ? { ...a, digest: `sha256:${sha256('swapped')}` } : a));
+    const after = draftAssets('0.1.1').map((a) => (a.name === 'kepler_0.1.1_amd64.deb' ? { ...a, digest: `sha256:${sha256('swapped')}` } : a));
     const res = run({ assets: draftAssets('0.1.1'), assetsAfter: after });
     expect(res.status).toBe(1);
     expect(res.published).toHaveLength(1);
-    expect(res.stderr).toContain('v0.1.1 is published, but its files changed while it was checked: yoji_0.1.1_amd64.deb on the draft');
+    expect(res.stderr).toContain('v0.1.1 is published, but its files changed while it was checked: kepler_0.1.1_amd64.deb on the draft');
   });
 });

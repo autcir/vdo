@@ -26,7 +26,7 @@ export function OpenVsxCatalog() {
 
   return <section aria-labelledby="vdo-openvsx">
     <h2 id="vdo-openvsx">Open VSX extensions</h2>
-    <p>Extensions run in a separate VSCodium window with a VDO-specific profile.</p>
+    <p>Extensions run in a separate VSCodium window with a KEPLER-specific profile.</p>
     <form onSubmit={(event) => {
       event.preventDefault();
       void run(async () => setEntries((await api.searchOpenVsx(query)).entries));
@@ -41,7 +41,7 @@ export function OpenVsxCatalog() {
     <div className="vdo-workspace-actions">
       <button type="button" className="cc-btn" disabled={busy || !bridge} onClick={() => void run(list)}>List installed extensions</button>
       <button type="button" className="cc-btn" disabled={busy || !bridge} onClick={() => void run(async () => {
-        if (!bridge || !await bridge.currentFolder()) throw new Error('Open a project folder in VDO first.');
+        if (!bridge || !await bridge.currentFolder()) throw new Error('Open a project folder in KEPLER first.');
         await bridge.compatibleEditor({ action: 'open' });
       })}>Open project in VSCodium</button>
     </div>
@@ -60,7 +60,7 @@ export function OpenVsxCatalog() {
           <div><a href={`https://open-vsx.org/extension/${namespace}/${name}`} target="_blank" rel="noreferrer">{title}</a>
             <div>{id} · {version}</div><p>{description}</p></div>
           <button type="button" className="cc-btn" disabled={busy || !bridge} onClick={() => {
-            if (!window.confirm(`Install ${id} ${version} into the VDO VSCodium profile? Extensions run with your local permissions.`)) return;
+            if (!window.confirm(`Install ${id} ${version} into the KEPLER VSCodium profile? Extensions run with your local permissions.`)) return;
             void run(async () => {
               await bridge?.compatibleEditor({ action: 'install', id, version });
               await list();

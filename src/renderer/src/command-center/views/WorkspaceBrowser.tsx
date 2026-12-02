@@ -96,7 +96,7 @@ export function WorkspaceBrowser({ width, obscured, sessionLabel, sessionId, onC
   }
 
   return (
-    <aside className="ag-right vdo-browser" aria-label="VDO Browser" style={{ width }}>
+    <aside className="ag-right vdo-browser" aria-label="KEPLER Browser" style={{ width }}>
       <div className="ag-right-head vdo-browser-head">
         <h2><Globe2 size={16} /> Browser</h2>
         <button type="button" className="ag-icon-btn" onClick={onClose} aria-label="Close browser">

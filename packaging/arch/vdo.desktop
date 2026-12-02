@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=VDO · Virtual DevOps
-Comment=Development workspace with agents, editor, GitHub and Docker
+Name=KEPLER by AutCir
+Comment=AI Engineering Command Center
 Comment[it]=Ambiente di sviluppo con agenti, editor, GitHub e Docker
 Exec=vdo
 TryExec=vdo
@@ -9,4 +9,4 @@ Icon=vdo
 Terminal=false
 Categories=Development;IDE;
 StartupWMClass=vdo
-Keywords=VDO;DevOps;IDE;Docker;GitHub;Agents;
+Keywords=KEPLER;DevOps;IDE;Docker;GitHub;Agents;

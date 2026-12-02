@@ -50,6 +50,8 @@ import type {
 } from '../../../shared/commandCenter';
 import './commandCenter.css';
 import { ApiError, api, setSessionToken } from './apiClient';
+import keplerSymbol from '../assets/kepler/symbol-small.svg';
+import { WorkflowsView } from './views/WorkflowsView';
 import { AuthGate } from './AuthGate';
 import { AgentsRunsView } from './views/AgentsRunsView';
 import { ApprovalsInboxView } from './views/ApprovalsInboxView';
@@ -80,6 +82,7 @@ type NavView =
   | 'repositories'
   | 'workspace_tools'
   | 'editor'
+  | 'workflows'
   | 'tasks'
   | 'agents'
   | 'verticals'
@@ -100,6 +103,7 @@ const NAV_ITEMS: Array<{ id: NavView; label: string; group: string; icon: typeof
   { id: 'editor', label: 'Editor', group: 'Engineering', icon: FileText },
   { id: 'workspace_tools', label: 'GitHub & Docker', group: 'Engineering', icon: GitBranch },
   { id: 'repositories', label: 'Repositories', group: 'Engineering', icon: GitBranch },
+  { id: 'workflows', label: 'Workflows', group: 'Engineering', icon: Layers },
   { id: 'tasks', label: 'Tasks', group: 'Engineering', icon: CheckSquare },
   { id: 'agents', label: 'Agents', group: 'Execution', icon: Bot },
   { id: 'verticals', label: 'Verticals', group: 'Execution', icon: Layers },
@@ -130,10 +134,16 @@ export function CommandCenterApp(): ReactElement {
   const [org, setOrg] = useState<Organization | null>(null);
 
   const [activeView, updateActiveView] = useState<NavView>('mission_control');
+  const [workflowBrain, setWorkflowBrain] = useState<{ projectId: string; sessionId?: string }>();
+  const [workflowDirty, setWorkflowDirty] = useState(false);
   const [editorDirty, setEditorDirty] = useState(false);
   function setActiveView(next: NavView) {
-    if (!isStudioView(next) && next !== activeView && editorDirty && !window.confirm('Leave the editor and discard unsaved changes?')) return;
+    if (activeView === 'workflows' && next !== 'workflows' && workflowDirty &&
+        !window.confirm('Leave without saving this workflow draft?')) return false;
+    if (!isStudioView(next) && next !== activeView && editorDirty && !window.confirm('Leave the editor and discard unsaved changes?')) return false;
+    if (next !== 'brain') setWorkflowBrain(undefined);
     updateActiveView(next);
+    return true;
   }
   const [advanced, setAdvanced] = useState(false);
   const [collapsed, setCollapsed] = useState(true);
@@ -210,7 +220,7 @@ export function CommandCenterApp(): ReactElement {
         if (!active || !autoInstallSupported || !update?.verifiedInstallationAvailable ||
           window.localStorage.getItem(WORKSPACE_AUTO_UPDATE_KEY) !== 'true') return;
         const installed = await window.yoji?.installWorkspaceUpdate?.(update.version);
-        if (active && installed) showToast(`Verified VDO ${installed.version} is installed. Restart when ready.`);
+        if (active && installed) showToast(`Verified KEPLER ${installed.version} is installed. Restart when ready.`);
       } catch {
         // Keep the installed version on an unavailable feed or failed verification.
       }
@@ -323,7 +333,7 @@ export function CommandCenterApp(): ReactElement {
     return (
       <div className="cc-auth-page" data-cc-theme={themeId}>
         <div className="cc-auth-card">
-          <h1 className="cc-auth-title">Cannot connect to the VDO workspace</h1>
+          <h1 className="cc-auth-title">Cannot connect to the KEPLER workspace</h1>
           <p className="cc-auth-sub">{authError}</p>
           <button type="button" className="cc-btn cc-btn-primary" onClick={() => void loadAuthStatus()}>
             Retry Connection
@@ -336,7 +346,11 @@ export function CommandCenterApp(): ReactElement {
   if (!authStatus) {
     return (
       <div className="cc-auth-page" data-cc-theme={themeId}>
-        <div className="cc-auth-sub">Connecting to the VDO workspace…</div>
+        <div className="cc-auth-card" role="status">
+          <img width="42" height="42" src={keplerSymbol} alt="" />
+          <h1 className="cc-auth-title">KEPLER</h1>
+          <p className="cc-auth-sub">Connecting to your workspace…</p>
+        </div>
       </div>
     );
   }
@@ -428,11 +442,11 @@ export function CommandCenterApp(): ReactElement {
           <aside className={`cc-sidebar ${collapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`}>
             <div className="cc-sidebar-head">
               <div className="cc-org-label">
-                <span className="cc-brand-mark">VD</span>
+                <img width="28" height="28" src={keplerSymbol} alt="KEPLER" />
                 {!collapsed && (
                   <div style={{ minWidth: 0 }}>
                     <div className="cc-org-name">{org?.name ?? authStatus.organizationName}</div>
-                    <div className="cc-org-sub">Virtual DevOps</div>
+                    <div className="cc-org-sub">KEPLER by AutCir</div>
                   </div>
                 )}
               </div>
@@ -516,7 +530,7 @@ export function CommandCenterApp(): ReactElement {
                   type="button"
                   className="cc-btn cc-btn-ghost cc-btn-sm"
                   onClick={() => setActiveView('mission_control')}
-                  title="Return to VDO Agent Manager"
+                  title="Return to KEPLER Agent Manager"
                 >
                   <Terminal size={13} />
                   Agent Manager
@@ -544,9 +558,14 @@ export function CommandCenterApp(): ReactElement {
             </header>
 
             <main className="cc-content">
+              {activeView === 'workflows' && <WorkflowsView projects={projects} onDirty={setWorkflowDirty} onBrain={(projectId, sessionId) => {
+                if (setActiveView('brain')) setWorkflowBrain({ projectId, sessionId });
+              }} />}
               {activeView === 'brain' && (
                 <BrainView
                   sessions={brainSessions}
+                  initialProjectId={workflowBrain?.projectId}
+                  initialSessionId={workflowBrain?.sessionId}
                   repositories={repositories}
                   plans={orchestrationPlans}
                   verticals={verticals}

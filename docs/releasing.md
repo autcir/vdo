@@ -1,4 +1,4 @@
-# Releasing yoji
+# Releasing KEPLER
 
 Official Mac builds are signed with a Developer ID, notarized by Apple, and published on GitHub Releases. Installed Mac copies update themselves from there. The same release carries unsigned **previews** for Windows and Linux, which don't update themselves (see [Windows and Linux previews](#windows-and-linux-previews)).
 

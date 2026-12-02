@@ -213,7 +213,7 @@ export function mainWindow(): BrowserWindow {
     minWidth: MAIN_MIN.width,
     minHeight: MAIN_MIN.height,
     show: false,
-    title: 'VDO — Virtual DevOps',
+    title: 'KEPLER by AutCir',
     ...frame(),
     backgroundColor: windowBg(),
     webPreferences: web(),

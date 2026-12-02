@@ -1,3 +1,4 @@
+import type { WorkflowDefinition, WorkflowRun } from '../shared/workflows';
 import { randomUUID } from 'node:crypto';
 import { closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -73,6 +74,8 @@ export interface StoredIntegration {
 
 export interface PersistedState {
   schemaVersion: 1;
+  workflows: WorkflowDefinition[];
+  workflowRuns: WorkflowRun[];
   organization: Organization;
   teams: Team[];
   users: StoredUser[];
@@ -193,7 +196,7 @@ function defaultIntegrations(): StoredIntegration[] {
       id: 'slack',
       name: 'Slack Operations Alerts',
       tier: 'P2',
-      description: 'Slack alert delivery is not available in the VDO desktop workspace.',
+      description: 'Slack alert delivery is not available in the KEPLER desktop workspace.',
       status: 'not_implemented',
       capabilities: ['incident_alerts', 'approval_notifications'],
     },
@@ -213,6 +216,8 @@ function createEmptyState(): PersistedState {
   const orgId = 'org-autcir';
   return {
     schemaVersion: 1,
+    workflows: [],
+    workflowRuns: [],
     organization: {
       id: orgId,
       name: 'AutCir Engineering',
@@ -423,6 +428,9 @@ export class CommandCenterStore {
           modelComparisonReports: Array.isArray(parsed.modelComparisonReports) ? parsed.modelComparisonReports : [],
           autonomousMandates: Array.isArray(parsed.autonomousMandates) ? parsed.autonomousMandates : [],
           portfolioSignals: Array.isArray(parsed.portfolioSignals) ? parsed.portfolioSignals : [],
+          workflows: Array.isArray(parsed.workflows) ? parsed.workflows : [],
+          workflowRuns: Array.isArray(parsed.workflowRuns) ? parsed.workflowRuns.map((run) =>
+            run.status === 'running' ? { ...run, status: 'interrupted' } : run) : [],
           closedLoopWorkflows: Array.isArray(parsed.closedLoopWorkflows) ? parsed.closedLoopWorkflows : [],
           daemonState: parsed.daemonState
             ? {
@@ -460,14 +468,14 @@ export class CommandCenterStore {
       lock = openSync(lockPath, 'wx', 0o600);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
-        throw new WorkspaceWriteConflict('The workspace state is locked. Close other VDO processes and verify the lock before retrying.', { cause: error });
+        throw new WorkspaceWriteConflict('The workspace state is locked. Close other KEPLER processes and verify the lock before retrying.', { cause: error });
       }
       throw error;
     }
     const tmp = `${this.filePath}.${randomUUID()}.tmp`;
     try {
       if (this.readSnapshot() !== this.diskSnapshot) {
-        throw new WorkspaceWriteConflict('The workspace changed on disk. Reopen VDO before saving again.');
+        throw new WorkspaceWriteConflict('The workspace changed on disk. Reopen KEPLER before saving again.');
       }
       const snapshot = JSON.stringify(next, null, 2);
       writeFileSync(tmp, snapshot, { mode: 0o600, flag: 'wx' });
@@ -482,6 +490,12 @@ export class CommandCenterStore {
 
   save(): void {
     this.persist(this.state);
+  }
+
+  saveWorkflowState(change: Partial<Pick<PersistedState, 'workflows' | 'workflowRuns'>>): void {
+    const next = { ...this.state, ...change };
+    this.persist(next);
+    Object.assign(this.state, change);
   }
 
   getState(): PersistedState {
@@ -645,7 +659,10 @@ export class CommandCenterStore {
     return `${prefix}-${this.state.taskCounter}`;
   }
 
-  appendAudit(entry: Omit<AuditEvent, 'id' | 'timestamp' | 'prevHash' | 'entryHash'>): AuditEvent {
+  appendAudit(
+    entry: Omit<AuditEvent, 'id' | 'timestamp' | 'prevHash' | 'entryHash'>,
+    workflowChange?: Partial<Pick<PersistedState, 'workflows' | 'workflowRuns'>>,
+  ): AuditEvent {
     const prevHash = this.state.auditLogs[0]?.entryHash ?? 'GENESIS';
     const base: Omit<AuditEvent, 'entryHash'> = {
       id: `aud-${randomUUID().slice(0, 10)}`,
@@ -658,12 +675,9 @@ export class CommandCenterStore {
       ...base,
       entryHash: computeAuditHash(base, prevHash),
     };
-    this.state.auditLogs.unshift(event);
-    // Keep up to 2000 audit entries in local store without dropping recent history.
-    if (this.state.auditLogs.length > 2000) {
-      this.state.auditLogs.length = 2000;
-    }
-    this.save();
+    const auditLogs = [event, ...this.state.auditLogs].slice(0, 2000);
+    this.persist({ ...this.state, ...workflowChange, auditLogs });
+    Object.assign(this.state, workflowChange, { auditLogs });
     return event;
   }
 

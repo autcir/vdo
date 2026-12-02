@@ -166,7 +166,7 @@ export function registerWorkspaceBrowser(isMain: (window: BrowserWindow | null) 
       async navigate(input: unknown) {
         const url = previewUrl(input);
         if (!url || url.origin === new URL(appHome()).origin) {
-          throw new Error('Enter an HTTPS URL or an HTTP localhost URL outside the VDO app.');
+          throw new Error('Enter an HTTPS URL or an HTTP localhost URL outside the KEPLER app.');
         }
         if (origin && origin !== url.origin) {
           throw new Error('Close and reopen Browser to preview a different origin.');

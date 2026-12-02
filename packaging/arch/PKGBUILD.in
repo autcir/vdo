@@ -1,7 +1,7 @@
 pkgname=vdo
 pkgver=@VERSION@
 pkgrel=1
-pkgdesc='Virtual DevOps workspace for local development and coding agents'
+pkgdesc='KEPLER by AutCir AI Engineering Command Center'
 arch=('x86_64')
 url='https://github.com/autcir/vdo'
 license=('Apache-2.0')

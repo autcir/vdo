@@ -40,6 +40,8 @@ import { api } from '../apiClient';
 
 interface BrainViewProps {
   sessions: BrainSession[];
+  initialProjectId?: string;
+  initialSessionId?: string;
   plans: OrchestrationPlan[];
   verticals: EngineeringVertical[];
   projects: Project[];
@@ -132,6 +134,8 @@ function laneLabel(lane: number): string {
 
 export function BrainView({
   sessions,
+  initialProjectId,
+  initialSessionId,
   plans,
   verticals,
   projects,
@@ -145,8 +149,8 @@ export function BrainView({
   onToast,
   onNavigate,
 }: BrainViewProps): ReactElement {
-  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
-  const [selectedProjectId, setSelectedProjectId] = useState<string>('');
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(initialSessionId ?? null);
+  const [selectedProjectId, setSelectedProjectId] = useState(initialProjectId ?? '');
   const [modeHint, setModeHint] = useState<'' | OrchestrationMode>('');
   const [createTasks, setCreateTasks] = useState(true);
   const [promptText, setPromptText] = useState('');

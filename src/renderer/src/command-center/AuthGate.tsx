@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactElement } from 'react';
 import { Lock, ShieldCheck, Sun, Moon } from 'lucide-react';
 import type { AuthStatus, UserPublic } from '../../../shared/commandCenter';
+import keplerLogo from '../assets/kepler/primary.svg';
 import { api, setSessionToken } from './apiClient';
 import { getThemeById, type AutCirThemeId } from './themes';
 
@@ -43,11 +44,7 @@ export function AuthGate({ status, theme, onToggleTheme, onAuthenticated }: Auth
       <div className="cc-auth-card">
         <div className="cc-auth-brand" style={{ justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span className="cc-brand-mark">VD</span>
-            <div>
-              <div style={{ fontWeight: 600, fontSize: 13 }}>VDO · Virtual DevOps</div>
-              <div className="cc-org-sub">Agent workspace</div>
-            </div>
+            <img width="152" height="40" src={keplerLogo} alt="KEPLER by AutCir" />
           </div>
           <button type="button" className="cc-btn cc-btn-ghost cc-btn-sm" onClick={onToggleTheme} title="Toggle theme">
             {themeMode === 'dark' ? <Sun size={14} /> : <Moon size={14} />}

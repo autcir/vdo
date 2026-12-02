@@ -1,3 +1,4 @@
+import type { WorkflowSummary, WorkflowGraph, WorkflowNodeSpec, WorkflowRun } from "../../../shared/workflows";
 import type { DockerContainer, GitHubWorkspace, McpRegistryEntry, OpenVsxExtension, WorkspaceUpdateInfo } from '../../../shared/workspaceTools';
 import type {
   Agent,
@@ -130,6 +131,18 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
+  listWorkflows: () => request<{ nodes: WorkflowNodeSpec[]; workflows: WorkflowSummary[] }>('/workflows'),
+  saveWorkflow: (body: { id?: string; projectId: string; revision: number; name: string; graph: WorkflowGraph }) =>
+    request<{ workflow: WorkflowSummary }>('/workflows', { method: 'PUT', body: JSON.stringify(body) }),
+  validateWorkflow: (body: { projectId: string; graph: WorkflowGraph }) =>
+    request<{ nodeCount: number }>('/workflows/validate', { method: 'POST', body: JSON.stringify(body) }),
+  publishWorkflow: (id: string, revision: number) => request<{ workflow: WorkflowSummary }>(`/workflows/${id}/publish`, { method: 'POST', body: JSON.stringify({ revision }) }),
+  workflowRuns: (id: string) => request<{ runs: WorkflowRun[] }>(`/workflows/${id}/runs`),
+  workflowRun: (id: string, runId: string) => request<{ run: WorkflowRun }>(`/workflows/${id}/runs/${runId}`),
+  cancelWorkflowRun: (id: string, runId: string) =>
+    request<{ run: WorkflowRun }>(`/workflows/${id}/runs/${runId}/cancel`, { method: 'POST' }),
+  runWorkflow: (id: string, body: { revision: number; mode: 'test' | 'published'; input: string; runId: string }) =>
+    request<{ run: WorkflowRun }>(`/workflows/${id}/runs`, { method: 'POST', body: JSON.stringify(body) }),
   openDesktopWorkspace: () => request<{ token: string; user: UserPublic }>('/desktop/session', { method: 'POST' }),
   closeHerdrWorktree: (id: string) => request<{ session: HerdrSession }>(
     `/autonomous/herdr/sessions/${encodeURIComponent(id)}/close-worktree`, { method: 'POST' },

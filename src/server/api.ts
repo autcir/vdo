@@ -50,6 +50,7 @@ import { AutonomousGovernorDaemon } from './autonomous/daemon';
 import { createHerdrFabricRouter } from './autonomous/herdrRouter';
 import { ingestWebhookPortfolioSignal } from './autonomous/portfolioMonitor';
 import { createBrainRouter } from './brain/router';
+import { createWorkflowRouter } from './workflows/router';
 import { createGovernorRouter } from './governor/router';
 import { createPhase9Router } from './intelligence/router';
 import { CommandCenterStore, WorkspaceWriteConflict, type StoredUser } from './store';
@@ -103,12 +104,12 @@ export function createApiRouter(
   const router = express.Router();
   if (options.allowHostWorkspace === false) {
     router.use(['/autonomous/herdr', '/repositories/attach-local'], (_req, res) => {
-      res.status(403).json({ error: 'Host workspace controls are available on the local VDO server.' });
+      res.status(403).json({ error: 'Host workspace controls are available on the local KEPLER server.' });
     });
     router.post('/repositories/:id/index', (req, res, next) => {
       const repository = store.getState().repositories.find((repo) => repo.id === req.params.id);
       if (repository?.localPath) {
-        res.status(403).json({ error: 'Local repositories can only be indexed from local VDO.' });
+        res.status(403).json({ error: 'Local repositories can only be indexed from local KEPLER.' });
         return;
       }
       next();
@@ -2408,6 +2409,7 @@ export function createApiRouter(
     denyProjectAccess,
   };
   router.use(createBrainRouter(store, brainHelpers));
+  router.use(createWorkflowRouter(store, brainHelpers));
 
   // Phase 9 — Project Intelligence, Incremental Indexing, Multi-Agent Parallel DAG, Workspaces & Review
   router.use(createPhase9Router(store, brainHelpers));

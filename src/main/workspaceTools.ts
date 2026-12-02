@@ -1,4 +1,4 @@
-import { compareReleaseVersions, releaseVersion } from '../shared/workspaceTools';
+import { compareReleaseVersions, releaseVersion, workspaceAppImageNames } from '../shared/workspaceTools';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { Router } from 'express';
@@ -75,7 +75,7 @@ export function workspaceToolsRouter(currentVersion = '', autoInstallSupported =
       const version = release.tag_name.slice(1);
       const comparable = releaseVersion(version);
       return comparable && release.assets.some((asset: { name?: string; state?: string }) =>
-        asset?.name === `VDO-${version}-linux-x86_64.AppImage` && asset.state === 'uploaded')
+        workspaceAppImageNames(version).includes(asset?.name ?? '') && asset.state === 'uploaded')
         ? [{ version, comparable, immutable: release.immutable === true }] : [];
     }).sort((a, b) => compareReleaseVersions(b.comparable, a.comparable));
     const first = candidates[0];

@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -46,6 +46,106 @@ describe('AutCir /api/v1 Independent Verification Suite (Gates 2, 3, 4)', () => 
     delete process.env.EROS_WEBHOOK_SECRET;
     await new Promise<void>((resolve) => server.close(() => resolve()));
     rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('persists versioned workflow runs, rejects stale drafts, and isolates projects', async () => {
+    const owner = await apiCall('/auth/claim', { method: 'POST', body: {
+      email: 'workflow-owner@autcir.dev', name: 'Workflow Owner', password: 'Local-Workflow-Test-2026!',
+    } }).then((response) => response.json());
+    const token = owner.token as string;
+    const projectResponse = await apiCall('/projects', { method: 'POST', token, body: { name: 'Workflow contract' } });
+    expect(projectResponse.status).toBe(201);
+    const { project } = await projectResponse.json();
+    const trigger = randomUUID();
+    const field = randomUUID();
+    const output = randomUUID();
+    const graph = {
+      nodes: [
+        { id: trigger, type: 'manual', version: 1, position: { x: 0, y: 0 }, config: {} },
+        { id: field, type: 'field', version: 1, position: { x: 200, y: 0 }, config: { name: 'result' } },
+        { id: output, type: 'output', version: 1, position: { x: 400, y: 0 }, config: {} },
+      ],
+      edges: [{ source: trigger, target: field }, { source: field, target: output }],
+    };
+    const validation = await apiCall('/workflows/validate', { method: 'POST', token, body: { projectId: project.id, graph } });
+    expect(validation.status).toBe(200);
+    expect(await validation.json()).toEqual({ nodeCount: 3 });
+    expect((await apiCall('/workflows/validate', { method: 'POST', token, body: {
+      projectId: project.id, graph: { ...graph, edges: [{ source: trigger, target: field }] },
+    } })).status).toBe(400);
+    const draft = { name: 'Select a result', projectId: project.id, revision: 0, graph };
+    const save = await apiCall('/workflows', { method: 'PUT', token, body: draft });
+    expect(save.status).toBe(200);
+    const { workflow } = await save.json();
+    const path = `/workflows/${workflow.id}`;
+    expect((await apiCall(`${path}/publish`, { method: 'POST', token, body: { revision: 1 } })).status).toBe(200);
+
+    graph.nodes[1].config.name = 'missing';
+    expect((await apiCall('/workflows', { method: 'PUT', token, body: { ...draft, id: workflow.id } })).status).toBe(409);
+    expect((await apiCall('/workflows', { method: 'PUT', token, body: { ...draft, id: workflow.id, revision: 1 } })).status).toBe(200);
+    const input = JSON.stringify({ result: false });
+    const runId = randomUUID();
+    const request = { mode: 'published', input, revision: 2, runId };
+    const result = await apiCall(`${path}/runs`, { method: 'POST', token, body: request });
+    expect(result.status).toBe(202);
+    await result.json();
+    async function finishedRun(id: string) {
+      for (let attempt = 0; attempt < 20; attempt++) {
+        const response = await apiCall(`${path}/runs/${id}`, { token });
+        expect(response.status).toBe(200);
+        const { run } = await response.json();
+        if (run.status !== 'running') return run;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      throw new Error('Workflow run did not finish.');
+    }
+    const run = await finishedRun(runId);
+    expect(run).toMatchObject({ version: 1, status: 'succeeded', id: runId });
+    expect(run.events.at(-1)).toMatchObject({ status: 'succeeded', output: false });
+    const retry = await apiCall(`${path}/runs`, { method: 'POST', token, body: request });
+    expect(await retry.json()).toEqual({ run });
+
+    const failed = await apiCall(`${path}/runs`, { method: 'POST', token, body: {
+      ...request, mode: 'test', runId: randomUUID(),
+    } }).then((response) => response.json());
+    const failure = await finishedRun(failed.run.id);
+    expect(failure).toMatchObject({ version: null, status: 'failed' });
+    expect(failure.events.some((event: { nodeId: string }) => event.nodeId === output)).toBe(false);
+
+    const restored = new CommandCenterStore(join(tmpDir, 'state.json')).getState();
+    expect(restored.workflows[0].versions[0].graph.nodes[1].config.name).toBe('result');
+    expect(restored.workflowRuns).toEqual([failure, run]);
+
+    const condition = randomUUID();
+    const conditionalGraph = {
+      nodes: [...graph.nodes.filter((node) => node.id !== field), {
+        id: condition, type: 'condition', version: 1, position: { x: 200, y: 0 },
+        config: { name: 'result', operator: 'equal', expected: 'true' },
+      }],
+      edges: [{ source: trigger, target: condition }, { source: condition, target: output }],
+    };
+    expect((await apiCall('/workflows', { method: 'PUT', token, body: {
+      ...draft, id: workflow.id, revision: 2, graph: conditionalGraph,
+    } })).status).toBe(200);
+    const branchId = randomUUID();
+    expect((await apiCall(`${path}/runs`, { method: 'POST', token, body: {
+      mode: 'test', input, revision: 3, runId: branchId,
+    } })).status).toBe(202);
+    const branched = await finishedRun(branchId);
+    expect(branched.status).toBe('succeeded');
+    expect(branched.events.at(-1)).toMatchObject({ nodeId: output, status: 'skipped' });
+
+    const runningId = randomUUID();
+    store.saveWorkflowState({ workflowRuns: [{ ...branched, id: runningId, status: 'running', finishedAt: undefined }, ...store.getState().workflowRuns] });
+    expect(new CommandCenterStore(join(tmpDir, 'state.json')).getState().workflowRuns[0])
+      .toMatchObject({ id: runningId, status: 'interrupted' });
+
+    const email = 'workflow-observer@autcir.dev';
+    const password = 'Local-Observer-Test-2026!';
+    expect((await apiCall('/team/members', { method: 'POST', token, body: { email, password, name: 'Observer', role: 'observer' } })).status).toBe(201);
+    const observer = await apiCall('/auth/login', { method: 'POST', body: { email, password } }).then((response) => response.json());
+    expect((await apiCall(`${path}/runs`, { token: observer.token })).status).toBe(404);
+    expect((await apiCall(`${path}/runs`, { token: observer.token, method: 'POST', body: request })).status).toBe(403);
   });
 
   it('enforces full 7-role RBAC matrix across domains and rejects unauthorized actions', async () => {

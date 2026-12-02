@@ -25,7 +25,7 @@ export interface ThemePalettePreview {
 export interface AutCirThemeDefinition {
   id: AutCirThemeId;
   name: string;
-  family: 'VDO' | 'Antigravity' | 'Design.md' | 'Omarchy';
+  family: 'KEPLER' | 'Antigravity' | 'Design.md' | 'Omarchy';
   mode: 'dark' | 'light';
   tagline: string;
   inspiration: string;
@@ -39,21 +39,21 @@ export const THEME_STORAGE_KEY = 'autcir_theme_id';
 export const AUTCIR_THEMES: AutCirThemeDefinition[] = [
   {
     id: 'vdo-studio',
-    name: 'VDO Studio',
-    family: 'VDO',
+    name: 'KEPLER',
+    family: 'KEPLER',
     mode: 'dark',
-    tagline: 'Graphite workspace with lavender controls',
-    inspiration: 'Virtual DevOps',
+    tagline: 'Deep-space navy with gold controls',
+    inspiration: 'KEPLER by AutCir',
     palette: {
-      bg: '#141316',
-      surface: '#19181d',
-      surface2: '#24222a',
-      text: '#f2eff5',
-      accent: '#c6b0ff',
+      bg: '#0a0f19',
+      surface: '#111927',
+      surface2: '#182335',
+      text: '#e6edf7',
+      accent: '#f0b85a',
       ok: '#76c7a1',
       warn: '#f1bf80',
       danger: '#f3a5ab',
-      terminalBg: '#111014',
+      terminalBg: '#0b111c',
     },
   },
   {

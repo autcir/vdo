@@ -38,22 +38,24 @@ export const MAC_DIGESTS = join('dist', 'mac-digests.txt');
 /**
  * The files every release carries once it's complete: the Mac files release:mac attaches, the previews the release
  * workflow attaches, and a version-free copy of each download, so https://github.com/<repo>/releases/latest/download/<name>
- * always serves the newest release. copies maps each version-free name to the file it copies.
+ * always serves the newest release. copies maps release aliases to the artifacts they duplicate.
  */
 export const releaseFiles = (version) => {
-  const mac = [`yoji-${version}-arm64.dmg`, `yoji-${version}-arm64-mac.zip`, `yoji-${version}-arm64-mac.zip.blockmap`, 'latest-mac.yml'];
-  const previews = [`yoji-${version}-win-x64-setup.exe`, `yoji-${version}-linux-x86_64.AppImage`, `yoji_${version}_amd64.deb`, `yoji-${version}.x86_64.rpm`];
+  const mac = [`KEPLER-${version}-arm64.dmg`, `KEPLER-${version}-arm64-mac.zip`, `KEPLER-${version}-arm64-mac.zip.blockmap`, 'latest-mac.yml'];
+  const previews = [`KEPLER-${version}-win-x64-setup.exe`, `KEPLER-${version}-linux-x86_64.AppImage`, `kepler_${version}_amd64.deb`, `kepler-${version}.x86_64.rpm`];
+  const legacyAppImage = `VDO-${version}-linux-x86_64.AppImage`;
   return {
     mac,
     previews,
     versioned: [...mac, ...previews],
-    latest: Object.values(LATEST_FILES),
+    latest: [...Object.values(LATEST_FILES), legacyAppImage],
     copies: {
       [LATEST_FILES.mac]: mac[0],
       [LATEST_FILES.windows]: previews[0],
       [LATEST_FILES.appImage]: previews[1],
       [LATEST_FILES.deb]: previews[2],
       [LATEST_FILES.rpm]: previews[3],
+      [legacyAppImage]: previews[1],
     },
   };
 };

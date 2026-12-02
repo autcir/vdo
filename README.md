@@ -1,12 +1,16 @@
-# VDO · Virtual DevOps
+# KEPLER by AutCir
 
-VDO is a desktop IDE for local projects on Arch Linux and Omarchy. Open a folder, edit code, run your project, and inspect an agent's changes in a separate Git worktree.
+**AI Engineering Command Center**
 
-[Download the beta](https://github.com/autcir/vdo/releases/tag/v0.1.5-beta.1) · [First project walkthrough](docs/vdo-beta.md) · [Report a bug](https://github.com/autcir/vdo/issues/new/choose)
+Explore. Build. Validate. Repeat.
 
-![VDO beta start screen with Open project and the agent composer](docs/vdo-beta-start.png)
+KEPLER brings project workflows, engineering intelligence, agent sessions, code editing and review into one Electron workspace. The Central Brain plans work in its project context. Herdr runs local CLI sessions, and EROS and other configured integrations provide their own services.
 
-## Run VDO desktop from source
+[GitHub releases](https://github.com/autcir/vdo/releases) · [First project walkthrough](docs/vdo-beta.md) · [Report a bug](https://github.com/autcir/vdo/issues/new/choose)
+
+![KEPLER workflow editor with a connected canvas, properties inspector, and execution log](docs/kepler-workflows.png)
+
+## Run KEPLER desktop from source
 
 ```sh
 git clone https://github.com/autcir/vdo.git
@@ -15,9 +19,17 @@ bun install --frozen-lockfile
 bun run dev:electron
 ```
 
-VDO desktop opens the local workspace using your operating-system session. The desktop backend stores its state in the app data directory. The web server requires a workspace account. Herdr and curl must be available on the same machine to hand browser work to a local agent.
+KEPLER desktop opens the local workspace using your operating-system session. The desktop backend stores its state in the app data directory. The web server requires a workspace account. Herdr and curl must be available on the same machine to hand browser work to a local agent.
 
 The [team pilot guide](docs/vdo-team.md) covers repository onboarding, Herdr execution, browser checks and review. For desktop development use `pnpm dev:electron` or `bun run dev:electron`. The `dev` script starts the web server.
+
+## Create and run a workflow
+
+Create a project in **Projects**, then open **Workflows**. Add a **Manual trigger**, connect a node such as **Select JSON field** or **Project snapshot**, and connect **Output**. The inspector shows the selected node’s settings and provides a keyboard-accessible connection editor.
+
+Use **Test** to run a draft with JSON input. **Publish** saves a runnable graph version. **Executions** shows stored run status and node events. To plan follow-up work, send the graph structure and a question to **Brain collaboration**.
+
+See [workflow behavior, compatibility and known gaps](docs/kepler-workflows.md).
 
 ## Edit and run a local workspace
 
@@ -25,15 +37,15 @@ Open **Editor** from Agent Manager. Choose **Open folder** or **Clone GitHub rep
 
 Use **Project tasks and Docker Compose** to run a package's `dev`, `test` or `build` script or to start, inspect and stop its root Compose project. The terminal output panel shows command output and exit codes. Open the reported local port in **Browser**. **Save screenshot for Review** keeps a PNG with the selected mission after browser access is revoked.
 
-In **Brain → Review**, enter the connected GitHub repository, pushed branch and reviewed commit before creating a PR. VDO compares the current GitHub branch with that commit and checks the PR response before marking the plan delivered.
+In **Brain → Review**, enter the connected GitHub repository, pushed branch and reviewed commit before creating a PR. KEPLER compares the current GitHub branch with that commit and checks the PR response before marking the plan delivered.
 
 ## Omarchy and Arch
 
-Get the x86_64 AppImage or Arch package from [GitHub Releases](https://github.com/autcir/vdo/releases). For the AppImage, make the file executable and run it. The Arch package also adds VDO to the application launcher.
+Get the x86_64 AppImage or Arch package from [GitHub Releases](https://github.com/autcir/vdo/releases). For the AppImage, make the file executable and run it. The Arch package also adds KEPLER to the application launcher.
 
-From an x86_64 checkout with dependencies installed, run `scripts/build-vdo-arch.sh`. It builds the AppImage and an Arch package under `dist/arch/`, including the VDO launcher and icon. The Arch package can be installed with `sudo pacman -U dist/arch/vdo-*.pkg.tar.zst`. On Omarchy, open **VDO · Virtual DevOps** from **Super + Space**.
+From an x86_64 checkout with dependencies installed, run `scripts/build-vdo-arch.sh`. It builds the AppImage and an Arch package under `dist/arch/`, including the KEPLER launcher and icon. The Arch package can be installed with `sudo pacman -U dist/arch/vdo-*.pkg.tar.zst`. On Omarchy, open **KEPLER by AutCir** from **Super + Space**.
 
-VDO uses its own desktop profile. Builds from the earlier pilot used the upstream profile directory. The workspace key is stored beside the state file and sealed by the system keyring when available. Keep the key and state file together when backing up. A corrupt file is preserved for recovery.
+KEPLER opens the existing VDO desktop profile in place. The workspace key is stored beside the state file and sealed by the system keyring when available. Keep the key and state file together when backing up. A corrupt file is preserved for recovery.
 
 ## GitHub and Docker
 
@@ -50,4 +62,4 @@ The preview loads one origin per session, including page resources. To switch or
 
 ## Attribution
 
-VDO includes code from yoji by Firecrawl. See [LICENSE](LICENSE), [NOTICE](NOTICE), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+KEPLER includes code from yoji by Firecrawl. See [LICENSE](LICENSE), [NOTICE](NOTICE), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

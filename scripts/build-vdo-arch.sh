@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
 if [[ $(uname -m) != x86_64 ]]; then
-  printf '%s\n' 'VDO AppImage packaging currently requires x86_64.' >&2
+  printf '%s\n' 'KEPLER AppImage packaging currently requires x86_64.' >&2
   exit 1
 fi
 
@@ -14,9 +14,8 @@ export YOJI_APP_ID=dev.vdo.desktop
 
 npm run build:electron
 package_version=$(node -p "require('./package.json').version")
-image_name="VDO-$package_version-linux-x86_64.AppImage"
+image_name="KEPLER-$package_version-linux-x86_64.AppImage"
 electron-builder --linux AppImage --x64 --publish never \
-  -c.productName=VDO \
   -c.linux.icon=resources/vdo.png \
   -c.appImage.artifactName="$image_name"
 

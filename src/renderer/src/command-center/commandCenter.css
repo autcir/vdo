@@ -34,28 +34,28 @@
 
 [data-cc-theme='vdo-studio'] {
   color-scheme: dark;
-  --cc-bg: #141316;
-  --cc-surface: #19181d;
-  --cc-surface-2: #24222a;
-  --cc-surface-hover: #2b2832;
-  --cc-border: #2b2931;
-  --cc-border-strong: #3a3743;
-  --cc-text: #f2eff5;
-  --cc-text-2: #bbb5c4;
-  --cc-text-3: #a29aaa;
-  --cc-accent: #c6b0ff;
-  --cc-accent-solid: #c6b0ff;
-  --cc-accent-hover: #dbccff;
-  --cc-accent-subtle: #2c2440;
-  --cc-primary-fg: #201533;
+  --cc-bg: #0a0f19;
+  --cc-surface: #111927;
+  --cc-surface-2: #182335;
+  --cc-surface-hover: #1d2b40;
+  --cc-border: #26354a;
+  --cc-border-strong: #3e526d;
+  --cc-text: #e6edf7;
+  --cc-text-2: #a9b7cb;
+  --cc-text-3: #8794a8;
+  --cc-accent: #f0b85a;
+  --cc-accent-solid: #f0b85a;
+  --cc-accent-hover: #febe68;
+  --cc-accent-subtle: #342819;
+  --cc-primary-fg: #241a0b;
   --cc-ok: #76c7a1;
   --cc-warn: #f1bf80;
   --cc-danger: #f3a5ab;
-  --cc-term-bg: #111014;
-  --cc-term-bar: #1c1a21;
-  --cc-term-surface: #292632;
-  --cc-term-text: #ece5f5;
-  --cc-term-muted: #a29aaa;
+  --cc-term-bg: #0b111c;
+  --cc-term-bar: #131d2b;
+  --cc-term-surface: #1b293c;
+  --cc-term-text: #e6edf7;
+  --cc-term-muted: #8794a8;
   --cc-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
