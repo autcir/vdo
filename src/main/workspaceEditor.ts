@@ -36,7 +36,7 @@ export function registerWorkspaceEditor(isMain: (window: BrowserWindow | null) =
     languageServers.delete(sender);
   }
 
-  ipcHandle('workspace-editor:language', async ({ sender }, path: unknown, text: unknown, line: unknown, character: unknown) => {
+  ipcHandle('workspace-editor:language', async ({ sender }, path: unknown, text: unknown, line: unknown, character: unknown, operation?: unknown) => {
     const root = rootFor(sender);
     if (typeof path !== 'string' || !/\.[cm]?[jt]sx?$/i.test(path) || typeof text !== 'string' ||
       Buffer.byteLength(text) > maxText || typeof line !== 'number' || typeof character !== 'number' ||
@@ -52,6 +52,12 @@ export function registerWorkspaceEditor(isMain: (window: BrowserWindow | null) =
       trackSender(sender);
     }
     try {
+      if (operation === 'definition') {
+        return (await active.server.definition(file, text, { line, character })).filter((target) => {
+          try { return lstatSync(scoped(root, target.path)).isFile(); }
+          catch { return false; }
+        });
+      }
       return await active.server.complete(file, text, { line, character });
     } catch (error) {
       if (languageServers.get(sender) === active) closeLanguageServer(sender);
@@ -423,7 +429,7 @@ export function registerWorkspaceEditor(isMain: (window: BrowserWindow | null) =
   ipcHandle('workspace-editor:git', async ({ sender }, input: unknown) => {
     const root = rootFor(sender);
     if (!input || typeof input !== 'object') throw new Error('Invalid Git operation.');
-    const { action, path, message, stagedTree, branch } = input as Record<string, unknown>;
+    const { action, path, message, stagedTree, branch, title, body } = input as Record<string, unknown>;
     if (action === 'stage') {
       if (typeof path !== 'string' || !path || !lstatSync(scoped(root, path)).isFile()) throw new Error('Select one file to stage.');
       await git(root, ['add', '--', path]);
@@ -441,6 +447,29 @@ export function registerWorkspaceEditor(isMain: (window: BrowserWindow | null) =
       const current = (await git(root, ['symbolic-ref', '--short', 'HEAD'])).trim();
       if (branch !== current) throw new Error('The active branch changed. Refresh Git diff before pushing.');
       return (await git(root, ['push', '--no-force', '--porcelain', 'origin', `HEAD:refs/heads/${current}`], 60000)).trim();
+    }
+    if (action === 'pull-request') {
+      if (typeof title !== 'string' || !title.trim() || title.length > 200 || /[\r\n\0]/.test(title) ||
+        typeof body !== 'string' || body.length > 20000 || body.includes('\0')) throw new Error('Enter a valid PR title and description.');
+      const current = (await git(root, ['symbolic-ref', '--short', 'HEAD'])).trim();
+      if (branch !== current) throw new Error('The active branch changed. Refresh Git diff.');
+      const origin = (await git(root, ['remote', 'get-url', 'origin'])).trim();
+      const slug = /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?$/i.exec(origin)?.[1];
+      if (!slug) throw new Error('The origin remote must be a GitHub repository.');
+      const ref = `refs/heads/${current}`;
+      const head = (await git(root, ['rev-parse', 'HEAD'])).trim();
+      const remoteHead = (await git(root, ['ls-remote', '--exit-code', 'origin', ref], 20000)).split('\t')[0];
+      if (remoteHead !== head) throw new Error('Push the current commit before opening a PR.');
+      try {
+        const { stdout } = await execute('gh', ['pr', 'create', '--repo', slug, '--head', current, '--title', title.trim(), '--body', body], {
+          cwd: root, timeout: 60000, maxBuffer: 128 * 1024, env: { ...process.env, GH_PROMPT_DISABLED: '1' },
+        });
+        return stdout.trim();
+      } catch (error) {
+        const failure = error as { stderr?: string; code?: string };
+        throw new Error(redactSecrets(failure.stderr?.trim() || (failure.code === 'ENOENT'
+          ? 'Install and sign in to GitHub CLI to create a PR.' : 'GitHub CLI could not create the pull request.')));
+      }
     }
     throw new Error('Unsupported Git operation.');
   });

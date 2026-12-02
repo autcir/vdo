@@ -1,4 +1,4 @@
-import type { DockerContainer, GitHubWorkspace, McpRegistryEntry } from '../../../shared/workspaceTools';
+import type { DockerContainer, GitHubWorkspace, McpRegistryEntry, WorkspaceUpdateInfo } from '../../../shared/workspaceTools';
 import type {
   Agent,
   AgentRun,
@@ -137,6 +137,7 @@ export const api = {
   searchMcpRegistry: (search: string) => request<{ entries: McpRegistryEntry[] }>(
     `/desktop/tools/mcp-registry?search=${encodeURIComponent(search)}`,
   ),
+  checkWorkspaceUpdate: () => request<WorkspaceUpdateInfo>('/desktop/tools/updates'),
   getWorkspaceGitHub: (repo: string) => request<GitHubWorkspace>(`/desktop/tools/github?repo=${encodeURIComponent(repo)}`),
   getDockerContainers: () => request<{ containers: DockerContainer[] }>('/desktop/tools/docker'),
   getDockerLogs: (id: string) => request<{ logs: string }>(`/desktop/tools/docker/${encodeURIComponent(id)}/logs`),

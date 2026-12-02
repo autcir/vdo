@@ -49,11 +49,48 @@ async function docker(args: string[]) {
   return execute('docker', invocation.args, { env: invocation.env, timeout: 18000, maxBuffer: 512 * 1024 });
 }
 
-export function workspaceToolsRouter() {
+function betaVersion(value: string) {
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$/.exec(value);
+  return match ? [Number(match[1]), Number(match[2]), Number(match[3]), match[4] ? Number(match[4]) : Infinity] : undefined;
+}
+
+function compareVersions(left: number[], right: number[]): number {
+  const index = left.findIndex((value, i) => value !== right[i]);
+  return index < 0 ? 0 : left[index] > right[index] ? 1 : -1;
+}
+
+export function workspaceToolsRouter(currentVersion = '') {
   const router = Router();
   router.use('/desktop/tools', (_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
     next();
+  });
+
+  router.get('/desktop/tools/updates', async (_req, res) => {
+    const current = betaVersion(currentVersion);
+    if (!current || process.platform !== 'linux' || process.arch !== 'x64') {
+      throw new Error('The update check is available in Linux x86_64 builds.');
+    }
+    const response = await fetch('https://api.github.com/repos/autcir/vdo/releases?per_page=30', {
+      headers: { Accept: 'application/vnd.github+json' }, redirect: 'error', signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) throw new Error(`GitHub returned HTTP ${response.status} while checking releases.`);
+    const value: unknown = await response.json();
+    if (!Array.isArray(value)) throw new Error('GitHub returned an unexpected release list.');
+    const candidates = value.flatMap((release) => {
+      if (!release || typeof release.tag_name !== 'string' || !release.tag_name.startsWith('v') ||
+        release.draft !== false || !Array.isArray(release.assets) ||
+        (release.prerelease && current[3] === Infinity)) return [];
+      const version = release.tag_name.slice(1);
+      const comparable = betaVersion(version);
+      return comparable && release.assets.some((asset: { name?: string; state?: string }) =>
+        asset?.name === `VDO-${version}-linux-x86_64.AppImage` && asset.state === 'uploaded')
+        ? [{ version, comparable }] : [];
+    }).sort((a, b) => compareVersions(b.comparable, a.comparable));
+    const first = candidates[0];
+    const update = first && compareVersions(first.comparable, current) > 0
+      ? { version: first.version, url: `https://github.com/autcir/vdo/releases/tag/v${first.version}` } : undefined;
+    res.json({ current: currentVersion, update });
   });
 
   router.get('/desktop/tools/github', async (req, res) => {

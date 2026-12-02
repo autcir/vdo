@@ -2038,12 +2038,17 @@ export function createApiRouter(
       return;
     }
 
+    const previousEndpoint = integration.endpointUrl;
     if (typeof req.body?.endpointUrl === 'string') {
       const endpoint = req.body.endpointUrl.trim();
       if (endpoint) {
         const checked = validateExternalUrl(endpoint);
         if (!checked.ok) {
           res.status(400).json({ error: checked.error });
+          return;
+        }
+        if (id === 'mcp' && checked.url.protocol !== 'https:') {
+          res.status(400).json({ error: 'Remote MCP connections require HTTPS.' });
           return;
         }
         integration.endpointUrl = checked.url.toString().replace(/\/+$/, '');
@@ -2054,6 +2059,8 @@ export function createApiRouter(
 
     if (typeof req.body?.secret === 'string' && req.body.secret.trim()) {
       store.setIntegrationSecret(id, req.body.secret.trim());
+    } else if (id === 'mcp' && integration.endpointUrl !== previousEndpoint) {
+      store.setIntegrationSecret(id, null);
     }
 
     integration.status = id === 'github' || integration.endpointUrl || store.getIntegrationSecret(id)
@@ -2115,11 +2122,17 @@ export function createApiRouter(
       latencyMs = r.latencyMs;
       error = r.error;
     } else if (id === 'mcp') {
-      const r = await probeMcpServer(integration.endpointUrl, secret);
+      const endpoint = integration.endpointUrl;
+      const credential = integration.sealedSecret;
+      const r = await probeMcpServer(endpoint, secret);
+      if (integration.endpointUrl !== endpoint || integration.sealedSecret !== credential) {
+        res.status(409).json({ error: 'The MCP connection changed during verification.' });
+        return;
+      }
       ok = r.ok;
       latencyMs = r.latencyMs;
       error = r.error;
-      if (r.tools) integration.discoveredTools = r.tools;
+      integration.discoveredTools = r.ok ? r.tools : undefined;
     } else {
       res.status(501).json({ error: `Connection test is unavailable for ${integration.name}.` });
       return;

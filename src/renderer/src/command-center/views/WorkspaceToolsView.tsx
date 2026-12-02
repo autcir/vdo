@@ -1,7 +1,7 @@
 import { McpCatalog } from './McpCatalog';
 import { useId, useState, type FormEvent } from 'react';
 import { api } from '../apiClient';
-import type { DockerContainer, GitHubWorkspace } from '../../../../shared/workspaceTools';
+import type { DockerContainer, GitHubWorkspace, WorkspaceUpdateInfo } from '../../../../shared/workspaceTools';
 
 function githubUrl(value: string): string | undefined {
   try {
@@ -31,6 +31,20 @@ function GitHubItems({ title, items }: { title: string; items: { label: string; 
 }
 
 export function WorkspaceToolsView({ desktop }: { desktop: boolean }) {
+  const [updates, setUpdates] = useState<WorkspaceUpdateInfo>();
+  const [updateMessage, setUpdateMessage] = useState('');
+  async function checkUpdates() {
+    setUpdates(undefined);
+    setUpdateMessage('Checking GitHub Releases…');
+    try {
+      const result = await api.checkWorkspaceUpdate();
+      setUpdates(result);
+      setUpdateMessage(result.update ? 'An update is available.' : `No newer release found for ${result.current}.`);
+    } catch (error) {
+      setUpdateMessage(error instanceof Error ? error.message : 'Update check failed.');
+    }
+  }
+
   const repositoryId = useId();
   const [repository, setRepository] = useState('');
   const [github, setGitHub] = useState<GitHubWorkspace>();
@@ -101,6 +115,12 @@ export function WorkspaceToolsView({ desktop }: { desktop: boolean }) {
             )}
           </section>
           <McpCatalog />
+          <section aria-labelledby="vdo-updates-heading">
+            <h2 id="vdo-updates-heading">Updates</h2>
+            <button type="button" className="cc-btn" onClick={() => void checkUpdates()}>Check for updates</button>
+            <p role="status">{updateMessage}</p>
+            {updates?.update && <a href={updates.update.url} target="_blank" rel="noreferrer">Download VDO {updates.update.version}</a>}
+          </section>
           <section aria-labelledby="vdo-docker-heading">
             <h2 id="vdo-docker-heading">Docker</h2>
             <button type="button" className="cc-btn" disabled={dockerBusy} onClick={() => void useDocker(refreshContainers)}>

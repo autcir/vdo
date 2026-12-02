@@ -1,6 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { basename } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { basename, isAbsolute, relative, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { WorkspaceLanguageResult } from '../shared/workspaceEditor';
 
 const messageLimit = 4 * 1024 * 1024;
@@ -109,9 +109,7 @@ export function createWorkspaceLanguageServer(root: string) {
     close();
     throw error;
   });
-  return {
-    close,
-    async complete(path: string, text: string, position: Position): Promise<WorkspaceLanguageResult> {
+  async function syncDocument(path: string, text: string) {
       await ready;
       const uri = pathToFileURL(path).href;
       if (opened?.uri !== uri) {
@@ -128,6 +126,32 @@ export function createWorkspaceLanguageServer(root: string) {
           textDocument: { uri, version: opened.version }, contentChanges: [{ text }],
         } });
       }
+      return uri;
+  }
+
+  return {
+    close,
+    async definition(path: string, text: string, position: Position) {
+      const uri = await syncDocument(path, text);
+      const result = await request('textDocument/definition', { textDocument: { uri }, position });
+      const items = Array.isArray(result) ? result : result ? [result] : [];
+      return items.slice(0, 20).flatMap((record) => {
+        if (!record || typeof record !== 'object') return [];
+        const { uri, range, targetUri, targetSelectionRange } = record as {
+          uri?: string; targetUri?: string; range?: { start?: Position }; targetSelectionRange?: { start?: Position };
+        };
+        const target = targetUri || uri;
+        const line = (targetSelectionRange ?? range)?.start?.line;
+        if (!target || !Number.isInteger(line) || line === undefined || line < 0) return [];
+        try {
+          const path = relative(root, fileURLToPath(target));
+          if (!path || isAbsolute(path) || path === '..' || path.startsWith('..' + sep)) return [];
+          return [{ path: path.split(sep).join('/'), line: line + 1 }];
+        } catch { return []; }
+      });
+    },
+    async complete(path: string, text: string, position: Position): Promise<WorkspaceLanguageResult> {
+      const uri = await syncDocument(path, text);
       const result = await request('textDocument/completion', { textDocument: { uri }, position });
       const items: unknown = Array.isArray(result) ? result : (result as { items?: unknown } | null)?.items;
       const suggestions = Array.isArray(items) ? items.slice(0, 120).flatMap((item) =>

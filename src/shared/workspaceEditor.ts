@@ -37,12 +37,15 @@ export interface WorkspaceGitState {
 export type WorkspaceGitAction =
   | { action: 'stage'; path: string }
   | { action: 'commit'; message: string; stagedTree: string }
-  | { action: 'push'; branch: string };
+  | { action: 'push'; branch: string }
+  | { action: 'pull-request'; branch: string; title: string; body: string };
 
 export interface WorkspaceTerminalUpdate {
   output: string;
   exitCode?: number;
 }
+
+export interface WorkspaceDefinition { path: string; line: number }
 
 export interface WorkspaceLanguageResult {
   suggestions: string[];
@@ -69,5 +72,6 @@ export interface WorkspaceEditorBridge {
   writeShell(id: string, text: string): Promise<void>;
   resizeShell(id: string, cols: number, rows: number): Promise<void>;
   closeShell(id: string): Promise<void>;
+  definition(path: string, text: string, line: number, character: number): Promise<WorkspaceDefinition[]>;
   suggest(path: string, text: string, line: number, character: number): Promise<WorkspaceLanguageResult>;
 }

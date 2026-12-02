@@ -288,6 +288,17 @@ describe('AutCir /api/v1 Independent Verification Suite (Gates 2, 3, 4)', () => 
     expect(validIntText).not.toContain('eros_super_secret_token_999');
     expect(validIntText).toContain('"hasSecret":true');
 
+    const savedMcp = await apiCall('/integrations/mcp', { method: 'PUT', token,
+      body: { endpointUrl: 'https://tools.example.com/mcp', secret: 'example credential for this endpoint' } });
+    expect(savedMcp.status).toBe(200);
+    expect((await savedMcp.json()).integration).toMatchObject({ status: 'unverified', hasSecret: true });
+    const movedMcp = await apiCall('/integrations/mcp', { method: 'PUT', token,
+      body: { endpointUrl: 'https://other.example.com/mcp' } });
+    expect(movedMcp.status).toBe(200);
+    expect((await movedMcp.json()).integration).toMatchObject({ status: 'unverified', hasSecret: false });
+    expect((await apiCall('/integrations/mcp', { method: 'PUT', token,
+      body: { endpointUrl: 'http://tools.example.com/mcp' } })).status).toBe(400);
+
     // 3. Webhook HMAC verification: 503 when unset, 401 on bad signature, 200 on valid signature
     expect((await apiCall('/webhooks/github', { method: 'POST', body: { action: 'opened' } })).status).toBe(503);
     process.env.GITHUB_WEBHOOK_SECRET = 'gh_whsec_test_12345';

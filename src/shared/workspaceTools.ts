@@ -21,3 +21,8 @@ export interface McpRegistryEntry {
   source?: string;
   remote?: string;
 }
+
+export interface WorkspaceUpdateInfo {
+  current: string;
+  update?: { version: string; url: string };
+}

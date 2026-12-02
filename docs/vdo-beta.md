@@ -22,3 +22,12 @@ In **Editor → Tasks → Open local shell**, the Linux terminal starts in the s
 In **GitHub & Docker → MCP Registry**, search the official registry. VDO shows active entries and lets you copy an advertised HTTPS endpoint. Configure and authorize the endpoint in your MCP client.
 
 The candidate still needs managed third-party extension installation, wider language and editor support, automatic updates, and verification of GitHub pull request delivery.
+
+## Candidate 0.1.5-beta.3
+
+- **Git diff → Open GitHub pull request** checks that the current commit is pushed to the chosen branch on the GitHub origin, then creates the PR with GitHub CLI after confirmation. The previous Review workflow remains available for agent delivery.
+- **GitHub & Docker → MCP Registry → Remote MCP connection** saves one HTTPS endpoint in the workspace, verifies the tool list, and disconnects it on demand. A saved token is cleared when the endpoint changes unless you explicitly add another token. The browser bridge and agent-specific MCP setup are separate.
+- **Go to definition** opens JavaScript and TypeScript definitions inside the current project through the configured language server.
+- **GitHub & Docker → Updates** checks the public release channel and links to a newer compatible installer. Installation remains manual.
+
+The candidate still requires an end-to-end live GitHub PR check, a third-party MCP runtime and installation manager, an Open VSX extension host, and signed automatic updates.

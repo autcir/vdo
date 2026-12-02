@@ -7,11 +7,15 @@ import { javascript } from '@codemirror/lang-javascript';
 import { css } from '@codemirror/lang-css';
 import { html } from '@codemirror/lang-html';
 import { json } from '@codemirror/lang-json';
-import type { WorkspaceCommand, WorkspaceEntry, WorkspaceGitState, WorkspaceJob, WorkspaceLanguageResult, WorkspaceMatch, WorkspaceText } from '../../../../shared/workspaceEditor';
+import type { WorkspaceCommand, WorkspaceDefinition, WorkspaceEntry, WorkspaceGitState, WorkspaceJob, WorkspaceLanguageResult, WorkspaceMatch, WorkspaceText } from '../../../../shared/workspaceEditor';
 
-function CodeSurface({ file, onEdit, jump }: { file: WorkspaceText; onEdit: (text: string) => void; jump?: { path: string; line: number } }) {
+function CodeSurface({ file, onEdit, jump, onDefinition }: {
+  file: WorkspaceText; onEdit: (text: string) => void; jump?: { path: string; line: number };
+  onDefinition: (location: WorkspaceDefinition) => void;
+}) {
   const languageBridge = window.yoji?.workspaceEditor;
   const [languageResult, setLanguageResult] = useState<(WorkspaceLanguageResult & { source: string; from: number; to: number })>();
+  const [definitions, setDefinitions] = useState<WorkspaceDefinition[]>();
   const [languageBusy, setLanguageBusy] = useState(false);
   const [languageError, setLanguageError] = useState('');
   const parent = useRef<HTMLDivElement>(null);
@@ -78,11 +82,34 @@ function CodeSurface({ file, onEdit, jump }: { file: WorkspaceText; onEdit: (tex
     }
   }
 
+  async function findDefinition() {
+    const view = editor.current;
+    if (!view || !languageBridge) return;
+    const cursor = view.state.selection.main.head;
+    const line = view.state.doc.lineAt(cursor);
+    setLanguageBusy(true);
+    setLanguageError('');
+    setDefinitions(undefined);
+    try {
+      const locations = await languageBridge.definition(file.path, view.state.doc.toString(), line.number - 1, cursor - line.from);
+      if (locations.length === 1) onDefinition(locations[0]);
+      else setDefinitions(locations);
+    } catch (error) {
+      setLanguageError(error instanceof Error ? error.message : 'The language server did not respond.');
+    } finally { setLanguageBusy(false); }
+  }
+
   return <>
     <div className="vdo-code-surface" ref={parent} />
     {languageBridge && /\.[cm]?[jt]sx?$/i.test(file.path) && <div className="vdo-code-suggestions">
       <button type="button" className="cc-btn cc-btn-sm" title="Request code suggestions at the cursor"
         disabled={languageBusy} onClick={() => void getSuggestions()}>{languageBusy ? 'Getting suggestions…' : 'Code suggestions'}</button>
+      <button type="button" className="cc-btn cc-btn-sm" disabled={languageBusy} onClick={() => void findDefinition()}>Go to definition</button>
+      {definitions && (definitions.length ? <ul>
+        {definitions.map((location) => <li key={JSON.stringify(location)}>
+          <button type="button" className="cc-btn cc-btn-sm" onClick={() => onDefinition(location)}>{location.path}:{location.line}</button>
+        </li>)}
+      </ul> : <p>No definition found in this project.</p>)}
       {languageError && <p role="status">{languageError}</p>}
       {languageResult && <>
         {languageResult.suggestions.length > 0 ? <div className="vdo-workspace-actions" aria-label="Code suggestions">
@@ -139,6 +166,8 @@ export function WorkspaceEditorView({ onDirty, directoryHint, explorerHost, task
   const [active, setActive] = useState('');
   const [generation, setGeneration] = useState(0);
   const [diff, setDiff] = useState<WorkspaceGitState>();
+  const [prTitle, setPrTitle] = useState('');
+  const [prBody, setPrBody] = useState('');
   const [commitMessage, setCommitMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -410,7 +439,10 @@ export function WorkspaceEditorView({ onDirty, directoryHint, explorerHost, task
               <button type="button" className="cc-btn cc-btn-primary" disabled={busy || draft.text === draft.edited}
                 onClick={() => void run(save)}>Save</button>
             </div>
-            <CodeSurface jump={jump} key={`${draft.path}:${generation}`} file={{ ...draft, text: draft.edited }} onEdit={(edited) =>
+            <CodeSurface onDefinition={(location) => void run(async () => {
+              await openEntry({ path: location.path, name: location.path, directory: false });
+              setJump(location);
+            })} jump={jump} key={`${draft.path}:${generation}`} file={{ ...draft, text: draft.edited }} onEdit={(edited) =>
               setDrafts((existing) => existing.map((file) => file.path === draft.path ? { ...file, edited } : file))} />
           </>}
           {!draft && <p><Code size={16} /> Select a file to edit.</p>}
@@ -443,6 +475,24 @@ export function WorkspaceEditorView({ onDirty, directoryHint, explorerHost, task
                 onChange={(event) => setCommitMessage(event.target.value)} /></label>
               <button className="cc-btn cc-btn-primary" disabled={busy || !commitMessage.trim()}>Commit</button>
             </form>}
+            {diff.branch !== 'HEAD' && <details>
+              <summary>Open GitHub pull request</summary>
+              <form className="vdo-workspace-actions" onSubmit={(event) => {
+                event.preventDefault();
+                if (!window.confirm(`Create a GitHub pull request from ${diff.branch}?`)) return;
+                void run(async () => {
+                  setMessage(await bridge.git({ action: 'pull-request', branch: diff.branch, title: prTitle, body: prBody }));
+                  setPrTitle('');
+                  setPrBody('');
+                });
+              }}>
+                <label>Title<input className="cc-input" required maxLength={200} value={prTitle}
+                  onChange={(event) => setPrTitle(event.target.value)} /></label>
+                <label>Description<textarea className="cc-input" maxLength={20000} value={prBody}
+                  onChange={(event) => setPrBody(event.target.value)} /></label>
+                <button className="cc-btn cc-btn-primary" disabled={busy || !prTitle.trim()}>Create pull request</button>
+              </form>
+            </details>}
             {diff.stagedPatch && <pre aria-label="Staged diff">{diff.stagedPatch}</pre>}
             <pre aria-label="Working tree diff">{[diff.status, diff.patch].filter(Boolean).join('\n') || 'No changes.'}</pre>
           </details>}

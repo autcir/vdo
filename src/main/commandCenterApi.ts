@@ -15,7 +15,7 @@ export function registerCommandCenterApi(isMain: (window: BrowserWindow | null) 
     const credential = randomBytes(32).toString('hex');
     const stateFile = process.env.AUTCIR_STATE_FILE || join(app.getPath('userData'), 'command-center.json');
     const worker = new Worker(join(__dirname, 'commandCenterWorker.js'), {
-      workerData: { stateFile, credential, encryptionKey: workspaceEncryptionKey(stateFile) },
+      workerData: { stateFile, credential, version: app.getVersion(), encryptionKey: workspaceEncryptionKey(stateFile) },
       env: Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== 'AUTCIR_ENCRYPTION_KEY')),
     });
     const close = () => { void worker.terminate(); };

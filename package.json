@@ -1,7 +1,7 @@
 {
   "name": "vdo",
   "productName": "VDO",
-  "version": "0.1.5-beta.2",
+  "version": "0.1.5-beta.3",
   "private": true,
   "description": "Virtual DevOps, a local desktop workspace for agent-assisted development.",
   "license": "Apache-2.0",

@@ -32,6 +32,7 @@ const bridge: YojiBridge = {
     writeShell: (id, text) => ipcRenderer.invoke('workspace-editor:shell-write', id, text),
     resizeShell: (id, cols, rows) => ipcRenderer.invoke('workspace-editor:shell-resize', id, cols, rows),
     closeShell: (id) => ipcRenderer.invoke('workspace-editor:shell-close', id),
+    definition: (path, text, line, character) => ipcRenderer.invoke('workspace-editor:language', path, text, line, character, 'definition'),
     suggest: (path, text, line, character) => ipcRenderer.invoke('workspace-editor:language', path, text, line, character),
   },
   requestCommandCenter: (input) => ipcRenderer.invoke('command-center:request', input),
