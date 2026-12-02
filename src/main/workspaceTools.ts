@@ -1,3 +1,4 @@
+import { compareReleaseVersions, releaseVersion } from '../shared/workspaceTools';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { Router } from 'express';
@@ -49,17 +50,7 @@ async function docker(args: string[]) {
   return execute('docker', invocation.args, { env: invocation.env, timeout: 18000, maxBuffer: 512 * 1024 });
 }
 
-function betaVersion(value: string) {
-  const match = /^(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$/.exec(value);
-  return match ? [Number(match[1]), Number(match[2]), Number(match[3]), match[4] ? Number(match[4]) : Infinity] : undefined;
-}
-
-function compareVersions(left: number[], right: number[]): number {
-  const index = left.findIndex((value, i) => value !== right[i]);
-  return index < 0 ? 0 : left[index] > right[index] ? 1 : -1;
-}
-
-export function workspaceToolsRouter(currentVersion = '') {
+export function workspaceToolsRouter(currentVersion = '', autoInstallSupported = false) {
   const router = Router();
   router.use('/desktop/tools', (_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -67,7 +58,7 @@ export function workspaceToolsRouter(currentVersion = '') {
   });
 
   router.get('/desktop/tools/updates', async (_req, res) => {
-    const current = betaVersion(currentVersion);
+    const current = releaseVersion(currentVersion);
     if (!current || process.platform !== 'linux' || process.arch !== 'x64') {
       throw new Error('The update check is available in Linux x86_64 builds.');
     }
@@ -82,15 +73,15 @@ export function workspaceToolsRouter(currentVersion = '') {
         release.draft !== false || !Array.isArray(release.assets) ||
         (release.prerelease && current[3] === Infinity)) return [];
       const version = release.tag_name.slice(1);
-      const comparable = betaVersion(version);
+      const comparable = releaseVersion(version);
       return comparable && release.assets.some((asset: { name?: string; state?: string }) =>
         asset?.name === `VDO-${version}-linux-x86_64.AppImage` && asset.state === 'uploaded')
-        ? [{ version, comparable }] : [];
-    }).sort((a, b) => compareVersions(b.comparable, a.comparable));
+        ? [{ version, comparable, immutable: release.immutable === true }] : [];
+    }).sort((a, b) => compareReleaseVersions(b.comparable, a.comparable));
     const first = candidates[0];
-    const update = first && compareVersions(first.comparable, current) > 0
-      ? { version: first.version, url: `https://github.com/autcir/vdo/releases/tag/v${first.version}` } : undefined;
-    res.json({ current: currentVersion, update });
+    const update = first && compareReleaseVersions(first.comparable, current) > 0
+      ? { version: first.version, url: `https://github.com/autcir/vdo/releases/tag/v${first.version}`, verifiedInstallationAvailable: first.immutable } : undefined;
+    res.json({ current: currentVersion, autoInstallSupported, update });
   });
 
   router.get('/desktop/tools/github', async (req, res) => {
@@ -102,6 +93,27 @@ export function workspaceToolsRouter(currentVersion = '') {
       gh(['run', 'list', '-R', slug, '--limit', '15', '--json', 'displayTitle,status,conclusion,url']),
     ]);
     res.json({ repository: repo, pulls, issues, runs });
+  });
+
+  router.get('/desktop/tools/open-vsx', async (req, res) => {
+    const query = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+    if (query.length < 2 || query.length > 100 || /[\r\n\0]/.test(query)) throw new InvalidInput();
+    const url = new URL('https://open-vsx.org/api/-/search');
+    url.search = new URLSearchParams({ query, size: '20' }).toString();
+    const response = await fetch(url, { signal: AbortSignal.timeout(8000), redirect: 'error' });
+    if (!response.ok) throw new Error(`Open VSX returned HTTP ${response.status}.`);
+    const value = await response.json() as { extensions?: unknown[] };
+    if (!Array.isArray(value.extensions)) throw new Error('Open VSX returned unexpected data.');
+    const entries = value.extensions.slice(0, 20).flatMap((record) => {
+      if (!record || typeof record !== 'object') return [];
+      const { namespace, name, version, displayName, description } = record as Record<string, unknown>;
+      if (typeof namespace !== 'string' || typeof name !== 'string' ||
+        !/^[a-zA-Z0-9][a-zA-Z0-9-]{0,99}$/.test(namespace) || !/^[a-zA-Z0-9][a-zA-Z0-9-]{0,99}$/.test(name) ||
+        typeof version !== 'string' || !/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(version) || version.length > 80) return [];
+      return [{ namespace, name, version, title: typeof displayName === 'string' ? displayName.slice(0, 160) : name,
+        description: typeof description === 'string' ? description.slice(0, 500) : '' }];
+    });
+    res.json({ entries });
   });
 
   router.get('/desktop/tools/mcp-registry', async (req, res) => {

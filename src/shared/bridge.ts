@@ -102,6 +102,7 @@ export type OS = 'mac' | 'windows' | 'linux' | 'web';
 
 export interface YojiBridge {
   workspaceEditor?: WorkspaceEditorBridge;
+  installWorkspaceUpdate?: (version: string) => Promise<{ version: string }>;
   workspaceBrowser?: WorkspaceBrowserBridge;
   requestCommandCenter?(input: {
     path: string;

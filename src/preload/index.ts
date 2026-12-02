@@ -12,7 +12,9 @@ const listen = <T>(channel: string, cb: (v: T) => void) => {
 };
 
 const bridge: YojiBridge = {
+  installWorkspaceUpdate: (version) => ipcRenderer.invoke('workspace-update:install', version),
   workspaceEditor: {
+    compatibleEditor: (action) => ipcRenderer.invoke('workspace-editor:compatible-host', action),
     cloneGitHub: (slug) => ipcRenderer.invoke('workspace-editor:clone', slug),
     currentFolder: () => ipcRenderer.invoke('workspace-editor:current'),
     jobs: () => ipcRenderer.invoke('workspace-editor:jobs'),

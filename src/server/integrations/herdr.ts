@@ -357,7 +357,7 @@ export function runHerdrCliCommand(
   }
 }
 
-export interface MissionMcp { endpoint: string; tools: string[] }
+export interface MissionMcp { endpoint: string; tools: string[]; bearerTokenEnv?: string }
 
 export function spawnHerdrPane(input: {
   paneId: string;
@@ -399,6 +399,8 @@ export function spawnHerdrPane(input: {
     '-c', `mcp_servers.vdo_mission.url=${JSON.stringify(input.mcp.endpoint)}`,
     '-c', `mcp_servers.vdo_mission.enabled_tools=${JSON.stringify(input.mcp.tools)}`,
     '-c', 'mcp_servers.vdo_mission.required=true');
+  if (input.mcp?.bearerTokenEnv && agentKind === 'codex') args.push('-c',
+    `mcp_servers.vdo_mission.bearer_token_env_var=${JSON.stringify(input.mcp.bearerTokenEnv)}`);
   const started = runHerdrCliCommand(args, 35000);
   if (!started.ok) {
     runHerdrCliCommand(['pane', 'close', nativePaneId]);

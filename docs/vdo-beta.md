@@ -39,3 +39,13 @@ For a direct Codex mission on a local Git repository, verify an anonymous public
 This flow supports anonymous Streamable HTTP. Agent-side credentials and third-party executable installs require a separate runtime integration.
 
 With Herdr running and Codex signed in, replay the anonymous MCP test with `node --import tsx scripts/vdo-live-herdr.mjs --mcp`.
+
+## Candidate 0.1.5-beta.5
+
+- **GitHub & Docker → Open VSX extensions** searches Open VSX and manages extensions in a separate VSCodium profile. Install VSCodium with its `codium` command on PATH. Use **Open project in VSCodium** to run these extensions. The built-in CodeMirror editor continues to handle the same project files.
+- Direct Codex missions can use a verified remote MCP that requires a bearer token. Give Herdr a dedicated `VDO_MCP_…` environment variable and specify its name in the mission. The token for VDO's connection check remains in the VDO vault. VDO passes the variable name to Codex and leaves its value out of command arguments and logs.
+- **Verify and install** replaces the per-user Linux x86_64 AppImage after GitHub CLI verifies an immutable VDO release and its exact AppImage. The previous binary is backed up. Enable automatic installation from **Updates** to check on startup and every six hours. Restart VDO when ready. Packages installed through pacman continue to update through pacman. The beta channel looks for beta and stable releases. The stable channel looks for stable releases.
+
+- JavaScript and TypeScript use `typescript-language-server`. Rust code suggestions and definitions use `rust-analyzer` on PATH.
+
+Native CodeMirror extension execution, generic stdio MCP package installation and a live GitHub PR publication check remain outside the candidate.

@@ -1,4 +1,4 @@
-import type { DockerContainer, GitHubWorkspace, McpRegistryEntry, WorkspaceUpdateInfo } from '../../../shared/workspaceTools';
+import type { DockerContainer, GitHubWorkspace, McpRegistryEntry, OpenVsxExtension, WorkspaceUpdateInfo } from '../../../shared/workspaceTools';
 import type {
   Agent,
   AgentRun,
@@ -137,6 +137,7 @@ export const api = {
   searchMcpRegistry: (search: string) => request<{ entries: McpRegistryEntry[] }>(
     `/desktop/tools/mcp-registry?search=${encodeURIComponent(search)}`,
   ),
+  searchOpenVsx: (query: string) => request<{ entries: OpenVsxExtension[] }>(`/desktop/tools/open-vsx?search=${encodeURIComponent(query)}`),
   checkWorkspaceUpdate: () => request<WorkspaceUpdateInfo>('/desktop/tools/updates'),
   getWorkspaceGitHub: (repo: string) => request<GitHubWorkspace>(`/desktop/tools/github?repo=${encodeURIComponent(repo)}`),
   getDockerContainers: () => request<{ containers: DockerContainer[] }>('/desktop/tools/docker'),
@@ -747,7 +748,7 @@ export const api = {
     planId?: string;
     title?: string;
     initialPrompt?: string;
-    mcp?: { endpoint: string; tools: string[] };
+    mcp?: { endpoint: string; tools: string[]; bearerTokenEnv?: string };
   }) =>
     request<{ session: HerdrSession }>('/autonomous/herdr/sessions', {
       method: 'POST',

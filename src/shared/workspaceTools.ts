@@ -22,7 +22,28 @@ export interface McpRegistryEntry {
   remote?: string;
 }
 
+export const WORKSPACE_AUTO_UPDATE_KEY = 'vdo:auto-update';
+
 export interface WorkspaceUpdateInfo {
   current: string;
-  update?: { version: string; url: string };
+  autoInstallSupported: boolean;
+  update?: { version: string; url: string; verifiedInstallationAvailable: boolean };
+}
+
+export interface OpenVsxExtension {
+  namespace: string;
+  name: string;
+  version: string;
+  title: string;
+  description: string;
+}
+
+export function releaseVersion(value: string) {
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$/.exec(value);
+  return match ? match.slice(1).map((part) => part === undefined ? Infinity : Number(part)) : undefined;
+}
+
+export function compareReleaseVersions(left: number[], right: number[]) {
+  const index = left.findIndex((value, i) => value !== right[i]);
+  return index < 0 ? 0 : left[index] > right[index] ? 1 : -1;
 }

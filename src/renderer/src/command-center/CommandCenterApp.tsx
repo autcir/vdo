@@ -1,3 +1,4 @@
+import { WORKSPACE_AUTO_UPDATE_KEY } from '../../../shared/workspaceTools';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import {
   Activity,
@@ -198,6 +199,26 @@ export function CommandCenterApp(): ReactElement {
     const t = setTimeout(() => setToastMsg(null), 4000);
     return () => clearTimeout(t);
   }, [toastMsg]);
+
+  useEffect(() => {
+    if (!desktop || !user || !window.yoji?.installWorkspaceUpdate) return;
+    let active = true;
+    const check = async () => {
+      try {
+        if (window.localStorage.getItem(WORKSPACE_AUTO_UPDATE_KEY) !== 'true') return;
+        const { update, autoInstallSupported } = await api.checkWorkspaceUpdate();
+        if (!active || !autoInstallSupported || !update?.verifiedInstallationAvailable ||
+          window.localStorage.getItem(WORKSPACE_AUTO_UPDATE_KEY) !== 'true') return;
+        const installed = await window.yoji?.installWorkspaceUpdate?.(update.version);
+        if (active && installed) showToast(`Verified VDO ${installed.version} is installed. Restart when ready.`);
+      } catch {
+        // Keep the installed version on an unavailable feed or failed verification.
+      }
+    };
+    void check();
+    const timer = window.setInterval(() => void check(), 6 * 60 * 60 * 1000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [desktop, user, showToast]);
 
   const loadAuthStatus = useCallback(async () => {
     try {

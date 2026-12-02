@@ -53,6 +53,7 @@ export interface WorkspaceLanguageResult {
 }
 
 export interface WorkspaceEditorBridge {
+  compatibleEditor(action: { action: 'open' | 'list' } | { action: 'install' | 'remove'; id: string; version?: string }): Promise<string>;
   cloneGitHub(slug: string): Promise<string | null>;
   currentFolder(): Promise<string | null>;
   jobs(): Promise<WorkspaceJob[]>;

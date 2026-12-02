@@ -1,3 +1,5 @@
+import { WORKSPACE_AUTO_UPDATE_KEY } from '../../../../shared/workspaceTools';
+import { OpenVsxCatalog } from './OpenVsxCatalog';
 import { McpCatalog } from './McpCatalog';
 import { useId, useState, type FormEvent } from 'react';
 import { api } from '../apiClient';
@@ -31,8 +33,23 @@ function GitHubItems({ title, items }: { title: string; items: { label: string; 
 }
 
 export function WorkspaceToolsView({ desktop }: { desktop: boolean }) {
+  const [autoUpdate, setAutoUpdate] = useState(() => {
+    try { return window.localStorage.getItem(WORKSPACE_AUTO_UPDATE_KEY) === 'true'; }
+    catch { return false; }
+  });
   const [updates, setUpdates] = useState<WorkspaceUpdateInfo>();
   const [updateMessage, setUpdateMessage] = useState('');
+  const [installingUpdate, setInstallingUpdate] = useState(false);
+  async function installUpdate(version: string) {
+    if (!window.confirm(`Verify and install VDO ${version} into the per-user AppImage launcher?`)) return;
+    setInstallingUpdate(true);
+    try {
+      const result = await window.yoji?.installWorkspaceUpdate?.(version);
+      if (result) setUpdateMessage(`VDO ${result.version} installed. Quit and reopen VDO when ready.`);
+    } catch (error) {
+      setUpdateMessage(error instanceof Error ? error.message : 'Could not verify the update.');
+    } finally { setInstallingUpdate(false); }
+  }
   async function checkUpdates() {
     setUpdates(undefined);
     setUpdateMessage('Checking GitHub Releases…');
@@ -115,11 +132,27 @@ export function WorkspaceToolsView({ desktop }: { desktop: boolean }) {
             )}
           </section>
           <McpCatalog />
+          <OpenVsxCatalog />
           <section aria-labelledby="vdo-updates-heading">
             <h2 id="vdo-updates-heading">Updates</h2>
             <button type="button" className="cc-btn" onClick={() => void checkUpdates()}>Check for updates</button>
+            {updates?.autoInstallSupported && <label>
+              <input type="checkbox" checked={autoUpdate} onChange={(event) => {
+                try {
+                  window.localStorage.setItem(WORKSPACE_AUTO_UPDATE_KEY, String(event.target.checked));
+                  setAutoUpdate(event.target.checked);
+                } catch { setUpdateMessage('Could not save your update preference.'); }
+              }} /> Install verified updates automatically
+            </label>}
             <p role="status">{updateMessage}</p>
-            {updates?.update && <a href={updates.update.url} target="_blank" rel="noreferrer">Download VDO {updates.update.version}</a>}
+            {updates?.update && <div className="vdo-workspace-actions">
+              <a href={updates.update.url} target="_blank" rel="noreferrer">Download VDO {updates.update.version}</a>
+              {updates.autoInstallSupported && updates.update.verifiedInstallationAvailable && window.yoji?.installWorkspaceUpdate &&
+                <button type="button" className="cc-btn cc-btn-primary" disabled={installingUpdate}
+                  onClick={() => { if (updates.update) void installUpdate(updates.update.version); }}>
+                  {installingUpdate ? 'Verifying update…' : 'Verify and install'}
+                </button>}
+            </div>}
           </section>
           <section aria-labelledby="vdo-docker-heading">
             <h2 id="vdo-docker-heading">Docker</h2>

@@ -101,7 +101,7 @@ function CodeSurface({ file, onEdit, jump, onDefinition }: {
 
   return <>
     <div className="vdo-code-surface" ref={parent} />
-    {languageBridge && /\.[cm]?[jt]sx?$/i.test(file.path) && <div className="vdo-code-suggestions">
+    {languageBridge && /\.(?:[cm]?[jt]sx?|rs)$/i.test(file.path) && <div className="vdo-code-suggestions">
       <button type="button" className="cc-btn cc-btn-sm" title="Request code suggestions at the cursor"
         disabled={languageBusy} onClick={() => void getSuggestions()}>{languageBusy ? 'Getting suggestions…' : 'Code suggestions'}</button>
       <button type="button" className="cc-btn cc-btn-sm" disabled={languageBusy} onClick={() => void findDefinition()}>Go to definition</button>

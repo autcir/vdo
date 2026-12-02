@@ -411,12 +411,17 @@ export function createHerdrFabricRouter(store: CommandCenterStore, helpers: Herd
     let mcp: MissionMcp | undefined;
     if (req.body?.mcp !== undefined) {
       const tools: unknown = req.body.mcp?.tools;
+      const bearerTokenEnv: unknown = req.body.mcp?.bearerTokenEnv;
+      if (bearerTokenEnv !== undefined && (typeof bearerTokenEnv !== 'string' || !/^VDO_MCP_[A-Z0-9_]{1,48}$/.test(bearerTokenEnv))) {
+        res.status(400).json({ error: 'Use a dedicated VDO_MCP_ environment variable for the agent credential.' });
+        return;
+      }
       const integration = state.integrations.find((item) => item.id === 'mcp');
       if (profile.id !== 'codex-cli' || !repo?.localPath || !integration?.endpointUrl ||
-        integration.status !== 'connected' || req.body.mcp?.endpoint !== integration.endpointUrl || store.getIntegrationSecret('mcp') ||
+        integration.status !== 'connected' || req.body.mcp?.endpoint !== integration.endpointUrl || (store.getIntegrationSecret('mcp') && !bearerTokenEnv) ||
         !Array.isArray(tools) || tools.length < 1 || tools.length > 10 ||
         !tools.every((tool) => typeof tool === 'string' && /^[a-zA-Z0-9_.-]{1,160}$/.test(tool) && integration.discoveredTools?.includes(tool))) {
-        res.status(400).json({ error: 'Select verified tools from a public MCP endpoint for a direct Codex mission on a local repository.' });
+        res.status(400).json({ error: 'Select verified tools for a direct Codex mission. Authenticated endpoints require a dedicated environment variable.' });
         return;
       }
       const endpoint = integration.endpointUrl;
@@ -424,11 +429,11 @@ export function createHerdrFabricRouter(store: CommandCenterStore, helpers: Herd
       const resolved = await validateAndResolveExternalUrl(endpoint);
       if (!resolved.ok || resolved.url.protocol !== 'https:' || resolved.url.search || resolved.url.hash ||
         integration.endpointUrl !== endpoint || integration.discoveredTools !== allowedTools || integration.status !== 'connected' ||
-        store.getIntegrationSecret('mcp')) {
+        (store.getIntegrationSecret('mcp') && !bearerTokenEnv)) {
         res.status(400).json({ error: 'The MCP endpoint changed or is not a public HTTPS URL without credentials.' });
         return;
       }
-      mcp = { endpoint, tools: [...new Set(tools as string[])] };
+      mcp = { endpoint, tools: [...new Set(tools as string[])], bearerTokenEnv };
     }
 
     // Confine working directory to attached local repo or current workspace root

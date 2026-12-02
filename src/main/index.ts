@@ -1,3 +1,4 @@
+import { registerVerifiedAppImageUpdate } from './verifiedAppImageUpdate';
 import { registerWorkspaceEditor } from './workspaceEditor';
 import { registerCommandCenterApi } from './commandCenterApi';
 import { isWorkspacePreview, registerWorkspaceBrowser } from './workspaceBrowser';
@@ -579,6 +580,7 @@ void app.whenReady().then(() => {
   registerWorkspaceBrowser(isMain);
   registerCommandCenterApi(isMain);
   registerWorkspaceEditor(isMain);
+  registerVerifiedAppImageUpdate(isMain);
   serveApp(session.defaultSession);
   loadSettings();
   applyLanguage(settings().language);

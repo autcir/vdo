@@ -223,6 +223,8 @@ export function MissionControlView({
   // Composer & Terminal State
   const [missionMcpTools, setMissionMcpTools] = useState<string[]>([]);
   const [missionMcpEndpoint, setMissionMcpEndpoint] = useState('');
+  const [mcpNeedsToken, setMcpNeedsToken] = useState(false);
+  const [mcpBearerEnv, setMcpBearerEnv] = useState('');
   const [chosenMcpTools, setChosenMcpTools] = useState<string[]>([]);
   const [mcpCheckMessage, setMcpCheckMessage] = useState('');
   const [composerMode, setComposerMode] = useState<ComposerMode>('planning');
@@ -506,7 +508,7 @@ export function MissionControlView({
           title: `${activeVertical?.code || 'AGT'} · ${promptText.slice(0, 64)}`,
           initialPrompt: promptText,
           mcp: chosenMcpTools.length && missionMcpEndpoint && dockCliId === 'codex-cli'
-            ? { endpoint: missionMcpEndpoint, tools: chosenMcpTools } : undefined,
+            ? { endpoint: missionMcpEndpoint, tools: chosenMcpTools, bearerTokenEnv: mcpBearerEnv.trim() || undefined } : undefined,
         });
         setChosenMcpTools([]);
         setSelectedSessionId(res.session.id);
@@ -1586,14 +1588,22 @@ export function MissionControlView({
                       setMcpCheckMessage('Reading verified tools…');
                       void api.getIntegrations().then(({ integrations }) => {
                         const mcp = integrations.find((item) => item.id === 'mcp');
-                        const tools = mcp?.status === 'connected' && !mcp.hasSecret ? mcp.discoveredTools ?? [] : [];
+                        const tools = mcp?.status === 'connected' ? mcp.discoveredTools ?? [] : [];
                         setMissionMcpTools(tools);
                         setMissionMcpEndpoint(tools.length ? mcp?.endpointUrl ?? '' : '');
-                        setMcpCheckMessage(tools.length ? '' : 'Verify an anonymous HTTPS MCP connection in GitHub & Docker.');
+                        setMcpNeedsToken(Boolean(mcp?.hasSecret));
+                        setMcpBearerEnv('');
+                        setMcpCheckMessage(tools.length ? '' : 'Verify an HTTPS MCP connection in GitHub & Docker.');
                       }).catch((error: unknown) => setMcpCheckMessage(String(error)));
                     }}>Load verified tools</button>
                     {mcpCheckMessage && <p role="status">{mcpCheckMessage}</p>}
                     {missionMcpTools.length > 0 && <p>{missionMcpEndpoint}</p>}
+                    {missionMcpTools.length > 0 && <label>
+                      {mcpNeedsToken ? 'Required agent token variable' : 'Agent token variable (optional)'}
+                      <input className="cc-input" placeholder="VDO_MCP_SERVER_TOKEN" value={mcpBearerEnv} maxLength={56}
+                        onChange={(event) => setMcpBearerEnv(event.target.value)} />
+                      <small>Enter the variable name available in Herdr, never the token value.</small>
+                    </label>}
                     {missionMcpTools.map((tool) => <label key={tool} style={{ display: 'block' }}>
                       <input type="checkbox" checked={chosenMcpTools.includes(tool)}
                         disabled={chosenMcpTools.length >= 10 && !chosenMcpTools.includes(tool)}

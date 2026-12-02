@@ -7,11 +7,14 @@ const messageLimit = 4 * 1024 * 1024;
 type Position = { line: number; character: number };
 type Reply = { id?: number | string; method?: string; result?: unknown; error?: { message?: string }; params?: unknown };
 
-export function createWorkspaceLanguageServer(root: string) {
+export type WorkspaceLanguageKind = 'typescript' | 'rust';
+
+export function createWorkspaceLanguageServer(root: string, kind: WorkspaceLanguageKind = 'typescript') {
+  const binary = kind === 'rust' ? 'rust-analyzer' : 'typescript-language-server';
   const environment = { ...process.env };
   delete environment.AUTCIR_ENCRYPTION_KEY;
   delete environment.ELECTRON_RUN_AS_NODE;
-  const child: ChildProcessWithoutNullStreams = spawn('typescript-language-server', ['--stdio'], {
+  const child: ChildProcessWithoutNullStreams = spawn(binary, kind === 'rust' ? [] : ['--stdio'], {
     cwd: root, env: environment, stdio: 'pipe',
   });
   const pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
@@ -21,7 +24,7 @@ export function createWorkspaceLanguageServer(root: string) {
   let closed = false;
   let opened: { uri: string; version: number; text: string } | undefined;
 
-  function close(reason = 'The TypeScript language server stopped.') {
+  function close(reason = 'The language server stopped.') {
     if (closed) return;
     closed = true;
     child.kill();
@@ -36,7 +39,7 @@ export function createWorkspaceLanguageServer(root: string) {
   }
 
   function request(method: string, params: unknown): Promise<unknown> {
-    if (closed) return Promise.reject(new Error('The TypeScript language server stopped.'));
+    if (closed) return Promise.reject(new Error('The language server stopped.'));
     const id = ++nextId;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -98,12 +101,15 @@ export function createWorkspaceLanguageServer(root: string) {
   child.stderr.resume();
   child.stdin.on('error', () => close());
   child.on('error', (error: NodeJS.ErrnoException) => close(error.code === 'ENOENT'
-    ? 'Install typescript-language-server and TypeScript on this machine to use code suggestions.' : undefined));
+    ? `Install ${binary} on this machine to use code suggestions.` : undefined));
   child.on('exit', () => close());
 
   const rootUri = pathToFileURL(root).href;
   const ready = request('initialize', {
     processId: process.pid, rootUri, capabilities: {},
+    ...(kind === 'rust' ? {
+      initializationOptions: { cargo: { buildScripts: { enable: false } }, procMacro: { enable: false }, checkOnSave: false },
+    } : {}),
     workspaceFolders: [{ uri: rootUri, name: basename(root) }],
   }).then(() => send({ method: 'initialized', params: {} })).catch((error: unknown) => {
     close();
@@ -116,7 +122,7 @@ export function createWorkspaceLanguageServer(root: string) {
         if (opened) send({ method: 'textDocument/didClose', params: { textDocument: { uri: opened.uri } } });
         diagnostics.clear();
         opened = { uri, text, version: 1 };
-        const languageId = /\.[cm]?tsx?$/i.test(path) ? (path.endsWith('.tsx') ? 'typescriptreact' : 'typescript')
+        const languageId = kind === 'rust' ? 'rust' : /\.[cm]?tsx?$/i.test(path) ? (path.endsWith('.tsx') ? 'typescriptreact' : 'typescript')
           : path.endsWith('.jsx') ? 'javascriptreact' : 'javascript';
         send({ method: 'textDocument/didOpen', params: { textDocument: { ...opened, languageId } } });
       } else if (text !== opened.text) {

@@ -9,7 +9,7 @@ import { AutonomousGovernorDaemon } from '../server/autonomous/daemon';
 import { CommandCenterStore } from '../server/store';
 import { COMMAND_CENTER_API_PREFIX, COMMAND_CENTER_DESKTOP_HEADER } from '../shared/commandCenterDesktop';
 
-const { stateFile, credential, encryptionKey, version } = workerData as { stateFile: string; credential: string; encryptionKey?: string; version?: string };
+const { stateFile, credential, encryptionKey, version, autoInstallSupported } = workerData as { stateFile: string; credential: string; encryptionKey?: string; version?: string; autoInstallSupported?: boolean };
 if (encryptionKey) configureWorkspaceEncryption(encryptionKey);
 const store = new CommandCenterStore(stateFile);
 const daemon = new AutonomousGovernorDaemon(store, 'embedded_bff');
@@ -38,7 +38,7 @@ api.post(COMMAND_CENTER_API_PREFIX + '/desktop/session', (_request, response) =>
   }
   response.json({ token: sessions.create(owner.id).token, user: store.toPublicUser(owner) });
 });
-api.use(COMMAND_CENTER_API_PREFIX, workspaceToolsRouter(version));
+api.use(COMMAND_CENTER_API_PREFIX, workspaceToolsRouter(version, autoInstallSupported));
 api.use(COMMAND_CENTER_API_PREFIX, createApiRouter(store, sessions, daemon));
 const server = api.listen(0, '127.0.0.1', () => {
   const { port } = server.address() as AddressInfo;

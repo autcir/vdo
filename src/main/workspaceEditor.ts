@@ -1,11 +1,12 @@
 import type { IPty } from 'node-pty';
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { promisify } from 'node:util';
 import { app, BrowserWindow, dialog, type WebContents } from 'electron';
-import { createWorkspaceLanguageServer } from './workspaceLanguageServer';
+import { createWorkspaceLanguageServer, type WorkspaceLanguageKind } from './workspaceLanguageServer';
 import { ipcHandle } from './guard';
 import { localDockerInvocation } from './workspaceTools';
 import { redactSecrets } from '../server/security';
@@ -21,7 +22,7 @@ export function registerWorkspaceEditor(isMain: (window: BrowserWindow | null) =
 
   const shells = new Map<WebContents, { id: string; root: string; pty: IPty; output: string; exitCode?: number }>();
 
-  const languageServers = new Map<WebContents, { root: string; server: ReturnType<typeof createWorkspaceLanguageServer> }>();
+  const languageServers = new Map<WebContents, { root: string; kind: WorkspaceLanguageKind; server: ReturnType<typeof createWorkspaceLanguageServer> }>();
 
   const managedSenders = new WeakSet<WebContents>();
 
@@ -38,16 +39,17 @@ export function registerWorkspaceEditor(isMain: (window: BrowserWindow | null) =
 
   ipcHandle('workspace-editor:language', async ({ sender }, path: unknown, text: unknown, line: unknown, character: unknown, operation?: unknown) => {
     const root = rootFor(sender);
-    if (typeof path !== 'string' || !/\.[cm]?[jt]sx?$/i.test(path) || typeof text !== 'string' ||
+    if (typeof path !== 'string' || !/\.(?:[cm]?[jt]sx?|rs)$/i.test(path) || typeof text !== 'string' ||
       Buffer.byteLength(text) > maxText || typeof line !== 'number' || typeof character !== 'number' ||
       !Number.isInteger(line) || !Number.isInteger(character) || line < 0 || character < 0) {
-      throw new Error('Code suggestions are available for JavaScript and TypeScript files.');
+      throw new Error('Code suggestions are available for JavaScript, TypeScript and Rust files.');
     }
     const file = scoped(root, path);
+    const kind = /\.rs$/i.test(path) ? 'rust' : 'typescript';
     let active = languageServers.get(sender);
-    if (!active || active.root !== root) {
+    if (!active || active.root !== root || active.kind !== kind) {
       closeLanguageServer(sender);
-      active = { root, server: createWorkspaceLanguageServer(root) };
+      active = { root, kind, server: createWorkspaceLanguageServer(root, kind) };
       languageServers.set(sender, active);
       trackSender(sender);
     }
@@ -202,6 +204,41 @@ export function registerWorkspaceEditor(isMain: (window: BrowserWindow | null) =
       closeSync(fd);
     }
   }
+
+  ipcHandle('workspace-editor:compatible-host', async ({ sender }, input: unknown) => {
+    if (!isMain(BrowserWindow.fromWebContents(sender))) throw new Error('Use VDO desktop to manage extensions.');
+    if (!input || typeof input !== 'object') throw new Error('Invalid extension operation.');
+    const { action, id, version } = input as Record<string, unknown>;
+    const profile = join(app.getPath('userData'), 'compatible-editor');
+    const baseArgs = ['--user-data-dir', join(profile, 'settings'), '--extensions-dir', join(profile, 'extensions')];
+    let args: string[];
+    if (action === 'open') args = ['--new-window', '--', rootFor(sender)];
+    else if (action === 'list') args = ['--list-extensions', '--show-versions'];
+    else {
+      if (typeof id !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9-]{0,99}\.[a-zA-Z0-9][a-zA-Z0-9-]{0,99}$/.test(id)) {
+        throw new Error('Select an Open VSX extension.');
+      }
+      if (action === 'remove') args = ['--uninstall-extension', id];
+      else if (action === 'install' && typeof version === 'string' && version.length <= 80 &&
+        /^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(version)) args = ['--install-extension', `${id}@${version}`];
+      else throw new Error('Unsupported extension operation.');
+    }
+    const env = {
+      ...Object.fromEntries(Object.entries(process.env).filter(([name]) =>
+        !name.startsWith('VSCODE_GALLERY_') && name !== 'VSCODE_IPC_HOOK_CLI' && name !== 'AUTCIR_ENCRYPTION_KEY' && name !== 'ELECTRON_RUN_AS_NODE')),
+      VSCODE_GALLERY_SERVICE_URL: 'https://open-vsx.org/vscode/gallery',
+      VSCODE_GALLERY_ITEM_URL: 'https://open-vsx.org/vscode/item',
+      VSCODE_GALLERY_LATEST_URL_TEMPLATE: 'https://open-vsx.org/vscode/gallery/{publisher}/{name}/latest',
+    };
+    try {
+      const managed = join(homedir(), '.local', 'opt', 'vdo-vscodium', 'bin', 'codium');
+      return (await execute(existsSync(managed) ? managed : 'codium', [...baseArgs, ...args], { env, timeout: 90000, maxBuffer: 128 * 1024 })).stdout.trim();
+    } catch (error) {
+      const failure = error as { stderr?: string; code?: string };
+      throw new Error(redactSecrets(failure.stderr?.trim() || (failure.code === 'ENOENT'
+        ? 'Install VSCodium and enable its codium command to use the Open VSX extension host.' : 'VSCodium could not complete the request.')));
+    }
+  });
 
   ipcHandle('workspace-editor:choose-repository', async ({ sender }) => {
     const window = BrowserWindow.fromWebContents(sender);
