@@ -532,7 +532,7 @@ export async function runLiveCapabilityActivationSuite(
     id: 'cap-int-herdr',
     name: 'Herdr Multi-CLI Execution Fabric',
     category: 'execution',
-    status: herdrStatus.installed ? 'connected' : 'not_installed',
+    status: herdrStatus.socketReachable ? 'connected' : herdrStatus.installed ? 'unreachable' : 'not_installed',
     endpointOrBinary: herdrStatus.socketPath || 'herdr CLI',
     credentialSource: 'not_required',
     latencyMs: Math.max(1, Date.now() - herdrStarted),
@@ -544,7 +544,8 @@ export async function runLiveCapabilityActivationSuite(
 
   const herdrIntegration = state.integrations.find((i) => i.id === 'herdr');
   if (herdrIntegration) {
-    herdrIntegration.status = herdrStatus.installed ? 'connected' : 'unconfigured';
+    herdrIntegration.status = herdrStatus.socketReachable ? 'connected' : herdrStatus.installed ? 'error' : 'unconfigured';
+    herdrIntegration.lastError = herdrStatus.installed && !herdrStatus.socketReachable ? 'Herdr is installed but its local server is unreachable.' : undefined;
     herdrIntegration.lastCheckedAt = herdrStatus.checkedAt;
     herdrIntegration.endpointUrl = herdrStatus.socketPath || 'herdr-cli://local';
   }
@@ -555,7 +556,7 @@ export async function runLiveCapabilityActivationSuite(
     if (cap.id === 'cap-github-mcp') {
       cap.status = ghHealth.ok ? 'connected' : 'unconfigured';
       cap.lastVerifiedAt = ts;
-    } else if (cap.id === 'cap-openhands') {
+    } else if (cap.id === 'cap-openhands-server') {
       const ohCheck = checks.find((c) => c.id === 'cap-int-openhands');
       cap.status = ohCheck?.status === 'connected' ? 'connected' : 'unconfigured';
       cap.lastVerifiedAt = ts;

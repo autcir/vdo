@@ -1,0 +1,14 @@
+# VDO beta on Arch and Omarchy
+
+Download the x86_64 Arch package or AppImage from [Releases](https://github.com/autcir/vdo/releases). Verify the files with SHA256SUMS. Install the Arch package with `sudo pacman -U ./vdo-0.1.5_beta.1-1-x86_64.pkg.tar.zst`, or make the AppImage executable and launch it. Search for VDO in Omarchy's application launcher after installing the Arch package.
+
+1. Choose **Open project** and select a local folder. The editor remembers the folder. **New file** creates a file in the current folder. **Search project** uses ripgrep from your PATH.
+2. Open **Tasks** for package scripts and Docker Compose. Projects still need their own language runtimes and dependencies. Docker and GitHub CLI are optional.
+3. For an agent, attach a committed Git checkout with **Ask an agent**. Start Herdr and sign in to a supported agent CLI. Choose the CLI in VDO. The app creates a separate worktree for the mission.
+4. For browser QA, open the project's localhost address in **Browser**. Choose **Allow local agent**, then **Copy MCP configuration**. Add the copied command and arguments to a trusted MCP client on this machine with Node.js available. The included bridge supports inspect, click, fill and screenshot on the authorized preview. Revoke access to stop tool calls.
+
+Editing local files does not require a VDO account. Agent providers and remote tools have their own sign-in and network requirements. The beta includes native Linux builds, local project tools and the bundled browser MCP bridge. Project-wide LSP, a general terminal, an in-app third-party marketplace and automatic updates are outside this build.
+
+For GitHub context, see the [official GitHub MCP read-only configuration](https://github.com/github/github-mcp-server/blob/main/docs/server-configuration.md). Browse the [official MCP Registry](https://github.com/modelcontextprotocol/registry) for tools and review the publisher, runtime command and permissions before enabling them in your agent client. VDO's [team guide](vdo-team.md) covers skills and mission reviews.
+
+Report a problem with the VDO version, distro, install format and reproduction steps at [GitHub Issues](https://github.com/autcir/vdo/issues). Keep credentials, private paths and browser access files out of the report.

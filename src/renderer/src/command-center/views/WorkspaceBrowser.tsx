@@ -147,6 +147,10 @@ export function WorkspaceBrowser({ width, obscured, sessionLabel, sessionId, onC
               <button type="button" className="ag-ghost-btn" aria-pressed={!!access}
                 disabled={changingAccess || (!access && (!canEnableAgent || state.loading))}
                 onClick={() => void toggleAgent()}>{access ? 'Revoke agent access' : 'Allow local agent'}</button>
+              {access && <button type="button" className="ag-ghost-btn" onClick={() => {
+                const config = JSON.stringify({ command: 'node', args: [access.mcpScriptPath, access.configPath] }, null, 2);
+                void navigator.clipboard.writeText(config).then(() => setError('Browser MCP configuration copied.'), report);
+              }}>Copy MCP configuration</button>}
               {access && <button type="button" className="ag-ghost-btn" disabled={!sessionLabel}
                 onClick={() => onUseAgent(access.configPath)}>Attach browser tools</button>}
             </div>

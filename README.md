@@ -2,6 +2,8 @@
 
 VDO is an independent Apache-2.0 project based on [yoji](https://github.com/firecrawl/yoji). The Agent Manager brings Herdr sessions, plans, reviews and a Chromium preview together in one desktop workspace.
 
+[Download for Arch and Omarchy](https://github.com/autcir/vdo/releases) · [Beta quickstart](docs/vdo-beta.md)
+
 ## Run VDO desktop from source
 
 ```sh

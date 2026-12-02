@@ -24,7 +24,8 @@ stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 cp "dist/$image_name" "$stage/VDO.AppImage"
 cp packaging/arch/{vdo,vdo.desktop,vdo.svg} "$stage/"
-sed "s/@VERSION@/$package_version/" packaging/arch/PKGBUILD.in > "$stage/PKGBUILD"
+arch_version=${package_version//-/_}
+sed "s/@VERSION@/$arch_version/" packaging/arch/PKGBUILD.in > "$stage/PKGBUILD"
 mkdir -p "$root/dist/arch"
 (
   cd "$stage"

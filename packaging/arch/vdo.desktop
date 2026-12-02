@@ -8,5 +8,5 @@ TryExec=vdo
 Icon=vdo
 Terminal=false
 Categories=Development;IDE;
-StartupWMClass=yoji
+StartupWMClass=vdo
 Keywords=VDO;DevOps;IDE;Docker;GitHub;Agents;

@@ -1,3 +1,5 @@
+import { WorkspaceEditorView } from './WorkspaceEditorView';
+import { WorkspaceToolsView } from './WorkspaceToolsView';
 import { WorkspaceBrowser } from './WorkspaceBrowser';
 import {
   useCallback,
@@ -105,13 +107,15 @@ interface Props {
   onOpenPalette: () => void;
   paletteOpen: boolean;
   onNavigate: (view: string) => void;
-  onOpenWorktree: (path: string) => void;
+  requestedView: 'mission_control' | 'editor' | 'workspace_tools';
+  desktop: boolean;
+  onEditorDirty: (dirty: boolean) => void;
   onLogout?: () => void;
   onRefresh: () => Promise<void>;
   onToast: (msg: string) => void;
 }
 
-type CenterMode = 'agent_thread' | 'inbox' | 'parallel_grid' | 'herdr_fleet' | 'themes';
+type CenterMode = 'editor' | 'workspace_tools' | 'agent_thread' | 'inbox' | 'parallel_grid' | 'herdr_fleet' | 'themes';
 
 const DEVOPS_MODULES = [
   { id: 'brain', label: 'Central Brain', icon: Brain },
@@ -144,7 +148,9 @@ export function MissionControlView({
   onOpenPalette,
   paletteOpen,
   onNavigate,
-  onOpenWorktree,
+  requestedView,
+  desktop,
+  onEditorDirty,
   onLogout,
   onRefresh,
   onToast,
@@ -176,13 +182,29 @@ export function MissionControlView({
   const [planRoutingPreview, setPlanRoutingPreview] = useState<HerdrRoutingRecommendation[]>([]);
 
   // Antigravity Layout & Resizable Panes State
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => !window.matchMedia('(max-width: 820px)').matches);
   const [workspacesOpen, setWorkspacesOpen] = useState(true);
-  const [agentsOpen, setAgentsOpen] = useState(true);
+  const [agentsOpen, setAgentsOpen] = useState(false);
   const [devopsOpen, setDevopsOpen] = useState(false);
   const [traceOpen, setTraceOpen] = useState(true);
 
-  const [centerMode, setCenterMode] = useState<CenterMode>('agent_thread');
+  const [centerMode, setCenterMode] = useState<CenterMode>(requestedView === 'mission_control' ? 'agent_thread' : requestedView);
+  const [folderRequest, setFolderRequest] = useState(0);
+  const [editorOpened, setEditorOpened] = useState(requestedView === 'editor');
+  const [editorHint, setEditorHint] = useState<string>();
+  const [taskHost, setTaskHost] = useState<HTMLDivElement | null>(null);
+  const [tasksOpen, setTasksOpen] = useState(false);
+  const [explorerHost, setExplorerHost] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    setCenterMode(requestedView === 'mission_control' ? 'agent_thread' : requestedView);
+    if (requestedView === 'editor') setEditorOpened(true);
+  }, [requestedView]);
+
+  function openEditor(directory?: string) {
+    if (directory) setEditorHint(directory);
+    setEditorOpened(true);
+    setCenterMode('editor');
+  }
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('artifacts');
   const [browserOpen, setBrowserOpen] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(false);
@@ -484,7 +506,7 @@ export function MissionControlView({
         setTerminalOpen(true);
         setDockPrompt('');
         onToast(
-          res.session.executionMode === 'live_herdr_cli'
+          res.session.state === 'failed' ? 'Agent could not start. Check the terminal for details.' : res.session.executionMode === 'live_herdr_cli'
             ? `Spawned live Herdr pane ${res.session.paneId} (${res.session.cliName})`
             : `Registered Herdr session ${res.session.paneId} (Herdr CLI not installed on this host)`,
         );
@@ -1047,7 +1069,9 @@ export function MissionControlView({
     .toUpperCase();
 
   const topTitle =
-    centerMode === 'inbox'
+    centerMode === 'editor' ? 'Editor'
+      : centerMode === 'workspace_tools' ? 'GitHub & Docker'
+      : centerMode === 'inbox'
       ? 'Inbox'
       : centerMode === 'parallel_grid'
         ? 'Parallel Grid'
@@ -1060,6 +1084,29 @@ export function MissionControlView({
               : activePlan
                 ? activePlan.objective
                 : 'New mission';
+
+  async function askAboutFolder(localPath: string) {
+    setBusy(true);
+    try {
+      let repository = repositories.find((item) => item.localPath === localPath);
+      if (!repository) {
+        const name = localPath.split(/[\\/]/).filter(Boolean).at(-1) || 'Local project';
+        const project = projects.find((item) => item.name === name)
+          ?? (await api.createProject({ name, environment: 'development' })).project;
+        ({ repository } = await api.attachLocalRepository({ projectId: project.id, localPath }));
+        await onRefresh();
+      }
+      setDockRepoId(repository.id);
+      setSelectedPlanId(null);
+      setSelectedWorkflowId(null);
+      setComposerMode('fast');
+      setCenterMode('agent_thread');
+    } catch (error) {
+      onToast(error instanceof Error ? error.message : 'Could not attach the project');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const composerElement = (compact: boolean) => (
     <AntigravityComposer
@@ -1091,7 +1138,7 @@ export function MissionControlView({
   );
 
   return (
-    <div className="ag-shell">
+    <div className="ag-shell vdo-studio" data-mode={centerMode}>
       {sidebarOpen && <div className="ag-mobile-backdrop" onClick={() => setSidebarOpen(false)} />}
 
       {/* UNIFIED ANTIGRAVITY LEFT SIDEBAR */}
@@ -1153,13 +1200,14 @@ export function MissionControlView({
           >
             <span className="ag-nav-row-left">
               <Plus size={15} />
-              <span>Start mission</span>
+              <span>Ask an agent</span>
             </span>
           </button>
         </div>
 
         {/* Scrollable Workspaces & 12 Specialist Agents */}
-        <div className="ag-sidebar-scroll">
+        <div className="vdo-explorer-dock" ref={setExplorerHost} hidden={centerMode !== 'editor'} />
+        <div className="ag-sidebar-scroll" hidden={centerMode === 'editor'}>
           <div className="ag-sidebar-search-wrap">
             <input
               aria-label="Filter workspaces and agents"
@@ -1307,6 +1355,20 @@ export function MissionControlView({
         <div className="ag-sidebar-bottom">
           <button
             type="button"
+            className="ag-nav-row"
+            aria-expanded={devopsOpen}
+            onClick={() => setDevopsOpen((v) => !v)}
+          >
+            <span className="ag-nav-row-left">
+              <Sliders size={14} />
+              <span>Advanced tools</span>
+            </span>
+            {devopsOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+          </button>
+
+          {devopsOpen && <>
+          <button
+            type="button"
             className={`ag-nav-row ${centerMode === 'parallel_grid' ? 'active' : ''}`}
             onClick={() => setCenterMode('parallel_grid')}
           >
@@ -1344,18 +1406,7 @@ export function MissionControlView({
             </span>
           </button>
 
-          <button
-            type="button"
-            className="ag-nav-row"
-            aria-expanded={devopsOpen}
-            onClick={() => setDevopsOpen((v) => !v)}
-          >
-            <span className="ag-nav-row-left">
-              <Sliders size={14} />
-              <span>DevOps Modules</span>
-            </span>
-            {devopsOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-          </button>
+          </>}
 
           {devopsOpen && (
             <div className="ag-devops-grid">
@@ -1421,59 +1472,43 @@ export function MissionControlView({
                 <PanelLeftOpen size={15} />
               </button>
             )}
+            <button type="button" className="ag-icon-btn" title="Agent Manager" aria-label="Agent Manager"
+              aria-pressed={centerMode === 'agent_thread'} onClick={() => setCenterMode('agent_thread')}><Bot size={15} /></button>
             <span className="ag-topbar-title">{topTitle}</span>
             <span className="ag-topbar-sep cc-hide-sm">·</span>
             <span className="ag-topbar-meta cc-hide-sm">
               {loading ? 'Connecting to Herdr…' : boundProfile?.name || dockCliId}
-              {herdrRuntime ? ` · Herdr ${herdrRuntime.installed ? 'live' : 'offline'}` : ''}
+              {herdrRuntime ? ` · Herdr ${herdrRuntime.socketReachable ? 'live' : 'offline'}` : ''}
               {erosConfigured ? ' · EROS' : ''}
             </span>
           </div>
 
           <div className="ag-topbar-right">
-            <button type="button" className="ag-ghost-btn" aria-label="Editor" title="Editor" onClick={() => onNavigate('editor')}>
+            <button type="button" className={`ag-ghost-btn ${centerMode === 'editor' ? 'active' : ''}`} aria-label="Editor" title="Editor" aria-pressed={centerMode === 'editor'} onClick={() => openEditor()}>
               <FileText size={14} /><span>Editor</span>
             </button>
-            <button type="button" className="ag-ghost-btn" title="GitHub & Docker" aria-label="GitHub & Docker"
-              onClick={() => onNavigate('workspace_tools')}>
+            <button type="button" className={`ag-ghost-btn ${centerMode === 'workspace_tools' ? 'active' : ''}`} title="GitHub & Docker" aria-label="GitHub & Docker"
+              aria-pressed={centerMode === 'workspace_tools'} onClick={() => setCenterMode('workspace_tools')}>
               <GitBranch size={14} />
               <span>GitHub &amp; Docker</span>
             </button>
             <button
               type="button"
-              className={`ag-ghost-btn ${centerMode === 'themes' ? 'active' : ''}`}
-              onClick={() => setCenterMode((m) => (m === 'themes' ? 'agent_thread' : 'themes'))}
-              title="Open Omarchy & Design.md Themes (Cmd+Shift+T)"
-            >
-              <Palette size={13} style={{ color: 'var(--cc-accent)' }} />
-              <span className="cc-hide-sm">{activeTheme.name}</span>
-            </button>
-
-            <button
-              type="button"
               className={`ag-ghost-btn ${terminalOpen ? 'active' : ''}`}
               onClick={() => setTerminalOpen((v) => !v)}
+              aria-label="Herdr Terminal"
+              aria-pressed={terminalOpen}
               title="Toggle Herdr PTY Terminal Drawer (Cmd+J)"
             >
               <Terminal size={13} />
               <span>Terminal{activePtyCount > 0 ? ` (${activePtyCount})` : ''}</span>
             </button>
 
-            <button
-              type="button"
-              className="ag-ghost-btn"
-              disabled={busy}
-              onClick={() => void handleProbeCapabilities()}
-              title="Run Live Capability Probe"
-            >
-              <Activity size={13} />
-              <span className="cc-hide-sm">Probe</span>
-            </button>
-
             <div className="vdo-workspace-tools" role="group" aria-label="Workspace panels">
               <button
                 type="button"
                 className={`ag-ghost-btn ${browserOpen ? 'active' : ''}`}
+                aria-label="Browser"
                 aria-pressed={browserOpen}
                 onClick={() => setBrowserOpen((open) => !open)}
               >
@@ -1498,37 +1533,42 @@ export function MissionControlView({
 
         {/* SPLIT: CENTER CANVAS + DRAGGABLE RESIZER + OPTIONAL SIDE-BY-SIDE REVIEW PANEL */}
         <div className="ag-split">
-          <main className="ag-center" aria-label="Agent Workspace Canvas">
+          <main className="ag-center" aria-label="Workspace">
+            {editorOpened && <div className="vdo-center-view" hidden={centerMode !== 'editor'}>
+              <WorkspaceEditorView onDirty={onEditorDirty} directoryHint={editorHint} explorerHost={explorerHost}
+                folderRequest={folderRequest} onAskAboutFolder={desktop && canManage ? askAboutFolder : undefined}
+                taskHost={taskHost} tasksOpen={tasksOpen && !terminalOpen} onToggleTasks={() => {
+                  setTasksOpen(terminalOpen || !tasksOpen);
+                  setTerminalOpen(false);
+                }} />
+            </div>}
+            {centerMode === 'workspace_tools' && <div className="vdo-center-view">
+              <WorkspaceToolsView desktop={desktop} />
+            </div>}
             {/* MODE 1A: SERENE ANTIGRAVITY "START NEW MISSION" HERO */}
             {isHeroEmpty && (
               <div className="ag-hero-scroll">
                 <div className="ag-hero-inner">
-                  <div className="ag-hero-heading-row">
-                    <h1 className="ag-hero-title">Start new mission in</h1>
-                    <select
-                      aria-label="Target workspace repository"
-                      className="ag-hero-repo-select"
-                      value={dockRepoId}
-                      onChange={(e) => setDockRepoId(e.target.value)}
-                    >
-                      <option value="">{organizationName || 'VDO Workspace'}</option>
-                      {repositories.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.fullName}
-                        </option>
-                      ))}
-                    </select>
+                  <h1 className="ag-hero-title">What are you working on?</h1>
+                  <div className="vdo-start-actions">
+                    {desktop && <button type="button" className="cc-btn cc-btn-primary" onClick={() => {
+                      setEditorHint(undefined);
+                      openEditor();
+                      setFolderRequest((value) => value + 1);
+                    }}><FolderGit2 size={16} /> Open project</button>}
+                    {repositories.length > 0 && <label>
+                      Work with
+                      <select aria-label="Target workspace repository" className="cc-select" value={dockRepoId}
+                        onChange={(event) => setDockRepoId(event.target.value)}>
+                        <option value="">Current workspace</option>
+                        {repositories.map((repo) => <option key={repo.id} value={repo.id}>{repo.fullName}</option>)}
+                      </select>
+                    </label>}
                   </div>
-
-                  <p className="ag-hero-sub">
-                    {activeVertical?.code || 'V02'} {activeVertical?.name || 'Backend'} · Engine{' '}
-                    {boundProfile?.name || dockCliId} (
-                    {boundProfile?.supportsSessionResume ? 'Session Resume' : 'Terminal State'}) · Type{' '}
-                    <span className="cc-mono">/</span> for workflows or <span className="cc-mono">@</span> for agents
-                  </p>
-
                   {composerElement(false)}
 
+                  <details className="vdo-start-details">
+                    <summary>Example tasks</summary>
                   <div className="ag-starter-row">
                     {starters.map((s) => (
                       <button
@@ -1544,6 +1584,12 @@ export function MissionControlView({
                     ))}
                   </div>
 
+                  </details>
+                  <details className="vdo-start-details">
+                    <summary>Workspace diagnostics</summary>
+                    <button type="button" className="cc-btn" disabled={busy} onClick={() => void handleProbeCapabilities()}>
+                      <Activity size={14} /> Check connections
+                    </button>
                   {/* Quiet Clickable DevOps Control Plane Summary Strip (Strictly Real Live State) */}
                   <div className="ag-pulse-strip" aria-label="Control Plane Summary">
                     <button
@@ -1604,6 +1650,8 @@ export function MissionControlView({
                       </span>
                     </button>
                   </div>
+
+                  </details>
 
                   {recentMissions.length > 0 && (
                     <div className="ag-recent-strip">
@@ -2466,6 +2514,12 @@ export function MissionControlView({
               <ThemeStudioView activeThemeId={themeId} onSelectTheme={onSelectTheme} />
             )}
 
+            {centerMode === 'editor' && tasksOpen && !terminalOpen &&
+              <div className="ag-resizer-h" role="separator" aria-orientation="horizontal"
+                aria-label="Resize task output" onMouseDown={startTerminalResize} />}
+            <div className="vdo-task-dock" ref={setTaskHost} style={{ height: terminalHeight }}
+              hidden={centerMode !== 'editor' || !tasksOpen || terminalOpen} />
+
             {/* DRAGGABLE HORIZONTAL RESIZER + COLLAPSIBLE BOTTOM HERDR PTY TERMINAL DRAWER */}
             {terminalOpen && (
               <>
@@ -2507,7 +2561,7 @@ export function MissionControlView({
                       <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
                         {activeSession.baseCommitSha && !activeSession.worktreeClosedAt && (
                           <button type="button" className="cc-btn cc-btn-sm"
-                            onClick={() => onOpenWorktree(activeSession.workingDirectory)}>Open worktree</button>
+                            onClick={() => openEditor(activeSession.workingDirectory)}>Open worktree</button>
                         )}
                         {activeSession.state === 'stopped' && activeSession.baseCommitSha && !activeSession.worktreeClosedAt && canManage && (
                           <button type="button" className="cc-btn cc-btn-sm" disabled={busy} onClick={() => {
@@ -2693,6 +2747,15 @@ export function MissionControlView({
             </>
           )}
         </div>
+        <footer className="vdo-statusbar" aria-label="Workspace status">
+          <span><GitBranch size={12} />{repositories.find((repo) => repo.id === dockRepoId)?.fullName || organizationName}</span>
+          <div>
+            <span><span className="vdo-runtime-dot" data-live={herdrRuntime?.socketReachable === true} />{loading ? 'Connecting' : herdrRuntime?.socketReachable ? 'Herdr connected' : herdrRuntime?.installed ? 'Herdr stopped' : 'Herdr unavailable'}</span>
+            <button type="button" aria-label="Toggle agent terminal" aria-pressed={terminalOpen} onClick={() => setTerminalOpen((open) => !open)}>
+              <Terminal size={12} />{activePtyCount} {activePtyCount === 1 ? 'session' : 'sessions'}
+            </button>
+          </div>
+        </footer>
       </div>
     </div>
   );

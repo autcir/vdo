@@ -1,7 +1,7 @@
 {
   "name": "vdo",
   "productName": "VDO",
-  "version": "0.1.4",
+  "version": "0.1.5-beta.1",
   "private": true,
   "description": "Virtual DevOps, a local desktop workspace for agent-assisted development.",
   "license": "Apache-2.0",
@@ -25,7 +25,7 @@
     "convex": "convex dev",
     "seed": "node scripts/seed.mjs",
     "build": "vite build --config vite.web.config.ts",
-    "build:electron": "electron-vite build && node scripts/backendKit.mjs",
+    "build:electron": "electron-vite build && node scripts/backendKit.mjs && node scripts/vdoMcpBuild.mjs",
     "build:mac": "pnpm build:electron && bash scripts/release-mac.sh --build",
     "build:win": "pnpm build:electron && electron-builder --win --x64",
     "build:linux": "pnpm build:electron && electron-builder --linux --x64",

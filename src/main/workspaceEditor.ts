@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { closeSync, constants, existsSync, fstatSync, lstatSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -7,7 +7,7 @@ import { app, BrowserWindow, dialog, type WebContents } from 'electron';
 import { ipcHandle } from './guard';
 import { localDockerInvocation } from './workspaceTools';
 import { redactSecrets } from '../server/security';
-import type { WorkspaceCommand, WorkspaceJob } from '../shared/workspaceEditor';
+import type { WorkspaceCommand, WorkspaceJob, WorkspaceMatch } from '../shared/workspaceEditor';
 
 const maxText = 1024 * 1024;
 const excluded = new Set(['.git', 'node_modules', '.vdo']);
@@ -16,6 +16,23 @@ const execute = promisify(execFile);
 export function registerWorkspaceEditor(isMain: (window: BrowserWindow | null) => boolean): void {
   const roots = new WeakMap<WebContents, string>();
   const jobs = new Map<string, { root: string; view: WorkspaceJob; child: ChildProcess }>();
+
+  function folderRecord() {
+    return join(app.getPath('userData'), 'last-workspace.json');
+  }
+
+  function rememberFolder(sender: WebContents, root: string) {
+    const record = folderRecord();
+    const temporary = record + '.' + randomUUID();
+    mkdirSync(dirname(record), { recursive: true, mode: 0o700 });
+    try {
+      writeFileSync(temporary, JSON.stringify(root), { flag: 'wx', mode: 0o600 });
+      renameSync(temporary, record);
+    } finally {
+      rmSync(temporary, { force: true });
+    }
+    roots.set(sender, root);
+  }
 
   function stopJob(job: { view: WorkspaceJob; child: ChildProcess }) {
     if (job.view.status !== 'running') return;
@@ -85,7 +102,7 @@ export function registerWorkspaceEditor(isMain: (window: BrowserWindow | null) =
     const result = await dialog.showOpenDialog(window, { title: 'Open VDO workspace', defaultPath, properties: ['openDirectory'] });
     if (result.canceled || !result.filePaths[0]) return null;
     const root = realpathSync(resolve(result.filePaths[0]));
-    roots.set(sender, root);
+    rememberFolder(sender, root);
     return root;
   });
 
@@ -106,7 +123,7 @@ export function registerWorkspaceEditor(isMain: (window: BrowserWindow | null) =
       timeout: 120000, maxBuffer: 512 * 1024,
     });
     const root = realpathSync(target);
-    roots.set(sender, root);
+    rememberFolder(sender, root);
     return root;
   });
 
@@ -142,8 +159,64 @@ export function registerWorkspaceEditor(isMain: (window: BrowserWindow | null) =
     }
   });
 
-  ipcHandle('workspace-editor:current', ({ sender }) =>
-    isMain(BrowserWindow.fromWebContents(sender)) ? roots.get(sender) ?? null : null);
+  ipcHandle('workspace-editor:current', ({ sender }) => {
+    if (!isMain(BrowserWindow.fromWebContents(sender))) return null;
+    const active = roots.get(sender);
+    if (active) return active;
+    try {
+      const path: unknown = JSON.parse(readFileSync(folderRecord(), 'utf8'));
+      if (typeof path !== 'string' || !isAbsolute(path) || realpathSync(path) !== path || !lstatSync(path).isDirectory()) return null;
+      roots.set(sender, path);
+      return path;
+    } catch {
+      return null;
+    }
+  });
+
+  ipcHandle('workspace-editor:create', ({ sender }, input: unknown) => {
+    const root = rootFor(sender);
+    if (typeof input !== 'string' || input.length > 4096 || isAbsolute(input)) throw new Error('Enter a filename inside the workspace.');
+    const paths = input.split('/');
+    const name = paths.pop() ?? '';
+    if (!name || name === '.' || name === '..' || excluded.has(name) || /[\\:\0]/.test(name)) {
+      throw new Error('Enter a valid filename.');
+    }
+    const target = join(scoped(root, paths.join('/')), name);
+    writeFileSync(target, '', { flag: 'wx', mode: 0o600 });
+    return readFile(target, input);
+  });
+
+  ipcHandle('workspace-editor:search', async ({ sender }, input: unknown) => {
+    const root = rootFor(sender);
+    if (typeof input !== 'string' || !input.trim() || input.length > 240 || /[\r\n\0]/.test(input)) {
+      throw new Error('Enter a search term up to 240 characters.');
+    }
+    let output: string;
+    try {
+      ({ stdout: output } = await execute('rg', [
+        '--no-config', '--json', '--fixed-strings', '--ignore-case', '--max-count', '6',
+        '--max-filesize', '1M', '--glob', '!node_modules/**', '--glob', '!.vdo/**', '--', input.trim(), '.',
+      ], { cwd: root, timeout: 8000, maxBuffer: 2 * 1024 * 1024 }));
+    } catch (error) {
+      const failure = error as { code?: string | number };
+      if (failure.code === 1) return [];
+      if (failure.code === 'ENOENT') throw new Error('Install ripgrep to search across this project.');
+      throw new Error('Search exceeded its limits or could not read the project. Try a more specific term.');
+    }
+    const matches: WorkspaceMatch[] = [];
+    for (const line of output.trim().split('\n')) {
+      if (!line) continue;
+      const result = JSON.parse(line) as { type: string; data?: { path?: { text?: string }; lines?: { text?: string }; line_number?: number } };
+      if (result.type !== 'match') continue;
+      const path = result.data?.path?.text?.replace(/^\.\//, '');
+      const text = result.data?.lines?.text;
+      const lineNumber = result.data?.line_number;
+      if (!path || text === undefined || !lineNumber || path.split('/').some((part) => excluded.has(part))) continue;
+      matches.push({ path, line: lineNumber, text: redactSecrets(text.trim()).slice(0, 320) });
+      if (matches.length === 100) break;
+    }
+    return matches;
+  });
 
   ipcHandle('workspace-editor:jobs', ({ sender }) => {
     const root = rootFor(sender);

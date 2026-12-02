@@ -16,7 +16,7 @@ export interface WorkspaceBrowserBridge {
   listEvidence(sessionId: string): Promise<string[]>;
   revealEvidence(sessionId: string, file: string): Promise<void>;
   selection(): Promise<{ url: string; text: string }>;
-  enableAgent(): Promise<{ endpoint: string; configPath: string }>;
+  enableAgent(): Promise<{ endpoint: string; configPath: string; mcpScriptPath: string }>;
   disableAgent(): Promise<void>;
   close(): Promise<void>;
   onState(callback: (state: WorkspaceBrowserState) => void): () => void;

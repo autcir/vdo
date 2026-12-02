@@ -312,12 +312,12 @@ export function createDefaultCapabilities(): CapabilityRegistryEntry[] {
   return [
     {
       id: 'cap-github-mcp',
-      providerName: 'GitHub MCP & REST API',
+      providerName: 'GitHub REST API',
       protocol: 'rest_api',
       priority: 'P0',
       version: '2026.1',
       endpointUrl: 'https://api.github.com',
-      status: 'connected',
+      status: 'unverified',
       description: 'Repository metadata, Git trees, pull requests, branches, issues, and GitHub Actions CI workflows.',
       allowedProjects: ['*'],
       linkedSkillSlugs: ['repository-forensics', 'release-management', 'devops-infrastructure'],
@@ -343,7 +343,6 @@ export function createDefaultCapabilities(): CapabilityRegistryEntry[] {
           descriptionSafe: true,
         },
       ],
-      lastVerifiedAt: ts,
       updatedAt: ts,
     },
     {
@@ -388,7 +387,7 @@ export function createDefaultCapabilities(): CapabilityRegistryEntry[] {
       priority: 'P0',
       version: '1.0.0',
       endpointUrl: process.env.OPENHANDS_API_URL?.trim() || undefined,
-      status: process.env.OPENHANDS_API_URL?.trim() ? 'connected' : 'unconfigured',
+      status: process.env.OPENHANDS_API_URL?.trim() ? 'unverified' : 'unconfigured',
       description: 'Sandboxed coding & DevOps agent execution server with session lifecycle, pause/resume, event streams, and git diffs.',
       allowedProjects: ['*'],
       linkedSkillSlugs: ['backend-engineering', 'frontend-engineering', 'quality-assurance'],

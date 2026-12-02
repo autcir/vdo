@@ -33,7 +33,7 @@ export type IntegrationId =
   | 'slack'
   | 'monitoring';
 
-export type IntegrationStatus = 'connected' | 'unconfigured' | 'error' | 'not_implemented';
+export type IntegrationStatus = 'connected' | 'unverified' | 'unconfigured' | 'error' | 'not_implemented';
 
 export interface Organization {
   id: string;
@@ -1230,7 +1230,7 @@ export interface CapabilityRegistryEntry {
   priority: 'P0' | 'P1' | 'P2';
   version: string;
   endpointUrl?: string;
-  status: 'connected' | 'unconfigured' | 'quarantined' | 'not_implemented';
+  status: 'connected' | 'unverified' | 'unconfigured' | 'quarantined' | 'not_implemented';
   description: string;
   allowedProjects: string[];
   linkedSkillSlugs: string[];

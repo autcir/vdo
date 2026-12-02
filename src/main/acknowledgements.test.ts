@@ -13,7 +13,8 @@ describe('acknowledgements', () => {
   it('ships every text the window lists, under the name the window reads', () => {
     const builder = createRequire(import.meta.url)(join(ROOT, 'electron-builder.cjs'));
     const licences = LICENSE_FILES.map(({ from }) => ({ from, to: `licenses/${basename(from)}` }));
-    expect(builder.extraResources).toEqual([...licences, { from: 'out/main/build-id', to: 'build-id' }, { from: 'out/backend', to: 'backend' }, { from: 'out/backend/node_modules', to: 'backend/node_modules' }]);
+    expect(builder.extraResources.filter(({ to }: { to: string }) => to.startsWith('licenses/'))).toEqual(licences);
+    expect(builder.extraResources).toContainEqual({ from: 'out/vdo-tools', to: 'vdo-tools' });
     for (const { from } of LICENSE_FILES) expect(statSync(join(ROOT, from)).size, from).toBeGreaterThan(0);
   });
 

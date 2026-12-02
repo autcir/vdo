@@ -19,7 +19,7 @@ name: release
 
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', '!v*-beta.*']
   workflow_dispatch:
 
 permissions:

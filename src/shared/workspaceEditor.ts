@@ -20,6 +20,12 @@ export interface WorkspaceJob {
   exitCode?: number | null;
 }
 
+export interface WorkspaceMatch {
+  path: string;
+  line: number;
+  text: string;
+}
+
 export interface WorkspaceEditorBridge {
   cloneGitHub(slug: string): Promise<string | null>;
   currentFolder(): Promise<string | null>;
@@ -28,6 +34,8 @@ export interface WorkspaceEditorBridge {
   stop(id: string): Promise<void>;
   chooseRepository(): Promise<string | null>;
   openFolder(hint?: string): Promise<string | null>;
+  create(path: string): Promise<WorkspaceText>;
+  search(query: string): Promise<WorkspaceMatch[]>;
   list(path: string): Promise<WorkspaceEntry[]>;
   read(path: string): Promise<WorkspaceText>;
   save(file: WorkspaceText): Promise<WorkspaceText>;

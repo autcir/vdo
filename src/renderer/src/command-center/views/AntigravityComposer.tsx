@@ -357,9 +357,9 @@ export function AntigravityComposer({
             <span className="ag-popover-item-left">
               <Sparkles size={14} />
               <span>
-                <strong>Planning</strong>
+                <strong>Make a plan</strong>
                 <span className="ag-popover-sub">
-                  Central Brain decomposes DAG plan, emits artifacts, and dispatches parallel Herdr CLIs
+                  Break the work into steps and assign them to agents.
                 </span>
               </span>
             </span>
@@ -376,9 +376,9 @@ export function AntigravityComposer({
             <span className="ag-popover-item-left">
               <Zap size={14} />
               <span>
-                <strong>Fast CLI</strong>
+                <strong>Run directly</strong>
                 <span className="ag-popover-sub">
-                  Spawn a direct Herdr PTY terminal session on the chosen Vertical & CLI immediately
+                  Start one agent on the selected project and follow its output.
                 </span>
               </span>
             </span>
@@ -466,11 +466,7 @@ export function AntigravityComposer({
         aria-label="Mission prompt for vertical agent"
         className={`ag-composer-textarea ${compact ? 'compact' : ''}`}
         rows={compact ? 2 : 3}
-        placeholder={
-          composerMode === 'planning'
-            ? `Ask anything, type / for DevOps workflows or @ to mention repos, verticals & CLIs...`
-            : `Run a direct task on ${activeVertical?.code || 'V02'} ${activeVertical?.name || 'Backend'} via ${boundProfile?.name || dockCliId}...`
-        }
+        placeholder={composerMode === 'planning' ? 'Describe what you want to build or fix…' : 'What should the agent do in this project?'}
         value={dockPrompt}
         onChange={(e) => {
           onChangePrompt(e.target.value);
@@ -500,7 +496,7 @@ export function AntigravityComposer({
             onClick={() => setOpenPopover((p) => (p === 'mode' ? null : 'mode'))}
           >
             {composerMode === 'planning' ? <Sparkles size={12} /> : <Zap size={12} />}
-            <span>{composerMode === 'planning' ? 'Planning' : 'Fast CLI'}</span>
+            <span>{composerMode === 'planning' ? 'Make a plan' : 'Run directly'}</span>
             <ChevronDown size={11} />
           </button>
 
@@ -540,7 +536,7 @@ export function AntigravityComposer({
             title={composerMode === 'planning' ? 'Plan & Dispatch (Cmd+Enter)' : 'Run Agent (Cmd+Enter)'}
             disabled={busy || !canManage || !dockPrompt.trim()}
           >
-            <ArrowUp size={16} />
+            <span>{composerMode === 'planning' ? 'Start plan' : 'Run agent'}</span><ArrowUp size={15} />
           </button>
         </div>
       </div>

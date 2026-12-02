@@ -1,5 +1,3 @@
-import { WorkspaceEditorView } from './views/WorkspaceEditorView';
-import { WorkspaceToolsView } from './views/WorkspaceToolsView';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import {
   Activity,
@@ -111,6 +109,10 @@ const NAV_ITEMS: Array<{ id: NavView; label: string; group: string; icon: typeof
   { id: 'governance', label: 'Governance', group: 'Governance', icon: Sliders },
 ];
 
+function isStudioView(view: NavView): view is 'mission_control' | 'editor' | 'workspace_tools' {
+  return view === 'mission_control' || view === 'editor' || view === 'workspace_tools';
+}
+
 export function CommandCenterApp(): ReactElement {
   const [themeId, setThemeId] = useState<AutCirThemeId>(() => {
     try {
@@ -127,11 +129,9 @@ export function CommandCenterApp(): ReactElement {
   const [org, setOrg] = useState<Organization | null>(null);
 
   const [activeView, updateActiveView] = useState<NavView>('mission_control');
-  const [editorHint, setEditorHint] = useState<string>();
   const [editorDirty, setEditorDirty] = useState(false);
   function setActiveView(next: NavView) {
-    if (next !== activeView && editorDirty && !window.confirm('Leave the editor and discard unsaved changes?')) return;
-    if (next !== 'editor') setEditorHint(undefined);
+    if (!isStudioView(next) && next !== activeView && editorDirty && !window.confirm('Leave the editor and discard unsaved changes?')) return;
     updateActiveView(next);
   }
   const [advanced, setAdvanced] = useState(false);
@@ -219,14 +219,14 @@ export function CommandCenterApp(): ReactElement {
   }, [loadAuthStatus]);
 
   const refreshAll = useCallback(async () => {
-    if (!user || activeView === 'editor' || activeView === 'workspace_tools') return;
+    if (!user) return;
     setLoading(true);
     const requests: Promise<unknown>[] = [
       api.getMe().then((result) => setOrg(result.organization)),
       api.getProjects().then((result) => setProjects(result.projects)),
       api.getRepositories().then((result) => setRepositories(result.repositories)),
     ];
-    const mission = activeView === 'mission_control' || activeView === 'brain';
+    const mission = isStudioView(activeView) || activeView === 'brain';
     if (mission || activeView === 'verticals') requests.push(api.getVerticals().then((result) => setVerticals(result.verticals)));
     if (mission || activeView === 'approvals') requests.push(api.getApprovals().then((result) => setApprovals(result.approvals)));
     if (mission || activeView === 'agents') requests.push(api.getAgents().then((result) => setAgents(result.agents)));
@@ -360,7 +360,7 @@ export function CommandCenterApp(): ReactElement {
     item.label.toLowerCase().includes(paletteQuery.trim().toLowerCase()),
   );
 
-  const isAgentManager = activeView === 'mission_control';
+  const isAgentManager = isStudioView(activeView);
   const themeMatches = AUTCIR_THEMES.filter((t) => {
     const q = paletteQuery.trim().toLowerCase();
     if (!q) return false;
@@ -394,10 +394,9 @@ export function CommandCenterApp(): ReactElement {
             if (ADVANCED_VIEWS.has(view as NavView)) setAdvanced(true);
             setActiveView(view as NavView);
           }}
-          onOpenWorktree={(directory) => {
-            setEditorHint(directory);
-            setActiveView('editor');
-          }}
+          requestedView={activeView}
+          desktop={desktop}
+          onEditorDirty={setEditorDirty}
           onLogout={desktop ? undefined : () => void handleLogout()}
           onRefresh={refreshAll}
           onToast={showToast}
@@ -524,8 +523,6 @@ export function CommandCenterApp(): ReactElement {
             </header>
 
             <main className="cc-content">
-              {activeView === 'editor' && <WorkspaceEditorView onDirty={setEditorDirty} directoryHint={editorHint} />}
-              {activeView === 'workspace_tools' && <WorkspaceToolsView desktop={desktop} />}
               {activeView === 'brain' && (
                 <BrainView
                   sessions={brainSessions}

@@ -2056,13 +2056,14 @@ export function createApiRouter(
       store.setIntegrationSecret(id, req.body.secret.trim());
     }
 
-    integration.status =
-      id === 'github'
-        ? 'connected'
-        : integration.endpointUrl || store.getIntegrationSecret(id)
-          ? 'connected'
-          : 'unconfigured';
+    integration.status = id === 'github' || integration.endpointUrl || store.getIntegrationSecret(id)
+      ? 'unverified'
+      : 'unconfigured';
+    integration.lastCheckedAt = undefined;
+    integration.lastLatencyMs = undefined;
     integration.lastError = undefined;
+    integration.discoveredTools = undefined;
+    integration.rateLimitRemaining = undefined;
     store.save();
 
     store.appendAudit({
@@ -2119,9 +2120,9 @@ export function createApiRouter(
       latencyMs = r.latencyMs;
       error = r.error;
       if (r.tools) integration.discoveredTools = r.tools;
-    } else if (id === 'slack') {
-      ok = Boolean(integration.endpointUrl || secret);
-      error = ok ? undefined : 'Configure Slack Webhook URL or Bot Token first';
+    } else {
+      res.status(501).json({ error: `Connection test is unavailable for ${integration.name}.` });
+      return;
     }
 
     const safeError = error ? redactSecrets(error) : undefined;
@@ -2156,7 +2157,10 @@ export function createApiRouter(
     if (id !== 'github') integration.endpointUrl = undefined;
     integration.discoveredTools = undefined;
     integration.lastError = undefined;
-    integration.status = integration.status === 'not_implemented' ? 'not_implemented' : id === 'github' ? 'connected' : 'unconfigured';
+    integration.status = integration.status === 'not_implemented' ? 'not_implemented' : id === 'github' ? 'unverified' : 'unconfigured';
+    integration.lastCheckedAt = undefined;
+    integration.lastLatencyMs = undefined;
+    integration.rateLimitRemaining = undefined;
     store.save();
 
     store.appendAudit({

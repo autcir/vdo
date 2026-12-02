@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 import { Code, File, Folder } from 'lucide-react';
 import { basicSetup, EditorView } from 'codemirror';
@@ -5,10 +6,11 @@ import { javascript } from '@codemirror/lang-javascript';
 import { css } from '@codemirror/lang-css';
 import { html } from '@codemirror/lang-html';
 import { json } from '@codemirror/lang-json';
-import type { WorkspaceCommand, WorkspaceEntry, WorkspaceJob, WorkspaceText } from '../../../../shared/workspaceEditor';
+import type { WorkspaceCommand, WorkspaceEntry, WorkspaceJob, WorkspaceMatch, WorkspaceText } from '../../../../shared/workspaceEditor';
 
-function CodeSurface({ file, onEdit }: { file: WorkspaceText; onEdit: (text: string) => void }) {
+function CodeSurface({ file, onEdit, jump }: { file: WorkspaceText; onEdit: (text: string) => void; jump?: { path: string; line: number } }) {
   const parent = useRef<HTMLDivElement>(null);
+  const editor = useRef<EditorView | null>(null);
   const initial = useRef(file);
   const change = useRef(onEdit);
   useEffect(() => { change.current = onEdit; }, [onEdit]);
@@ -42,19 +44,41 @@ function CodeSurface({ file, onEdit }: { file: WorkspaceText; onEdit: (text: str
         }),
       ],
     });
-    return () => view.destroy();
+    editor.current = view;
+    return () => { editor.current = null; view.destroy(); };
   }, []);
-  return <div ref={parent} />;
+  useEffect(() => {
+    const view = editor.current;
+    if (!view || !jump || jump.path !== file.path) return;
+    view.dispatch({ selection: { anchor: view.state.doc.line(Math.min(jump.line, view.state.doc.lines)).from }, scrollIntoView: true });
+    view.focus();
+  }, [file.path, jump]);
+  return <div className="vdo-code-surface" ref={parent} />;
 }
 
 type Draft = WorkspaceText & { edited: string };
 
-export function WorkspaceEditorView({ onDirty, directoryHint }: { onDirty: (dirty: boolean) => void; directoryHint?: string }) {
+interface WorkspaceEditorProps {
+  onDirty: (dirty: boolean) => void;
+  directoryHint?: string;
+  explorerHost?: HTMLElement | null;
+  taskHost?: HTMLElement | null;
+  tasksOpen?: boolean;
+  folderRequest?: number;
+  onAskAboutFolder?: (root: string) => Promise<void>;
+  onToggleTasks?: () => void;
+}
+
+export function WorkspaceEditorView({ onDirty, directoryHint, explorerHost, taskHost, tasksOpen, onToggleTasks, folderRequest = 0, onAskAboutFolder }: WorkspaceEditorProps) {
   const bridge = window.yoji?.workspaceEditor;
   const [root, setRoot] = useState('');
   const [directory, setDirectory] = useState('');
   const [entries, setEntries] = useState<WorkspaceEntry[]>([]);
   const [filter, setFilter] = useState('');
+  const [newName, setNewName] = useState('');
+  const [query, setQuery] = useState('');
+  const [matches, setMatches] = useState<WorkspaceMatch[]>();
+  const [jump, setJump] = useState<{ path: string; line: number }>();
   const [cloneSlug, setCloneSlug] = useState('');
   const [showClone, setShowClone] = useState(false);
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -139,6 +163,10 @@ export function WorkspaceEditorView({ onDirty, directoryHint }: { onDirty: (dirt
     setRoot(path);
     setDrafts([]);
     setActive('');
+    setMatches(undefined);
+    setQuery('');
+    setNewName('');
+    setJump(undefined);
     setDiff(undefined);
     setJobs([]);
     setSelectedJob('');
@@ -149,6 +177,13 @@ export function WorkspaceEditorView({ onDirty, directoryHint }: { onDirty: (dirt
   async function openFolder() {
     if (bridge) await switchFolder(() => bridge.openFolder(directoryHint));
   }
+
+  const lastFolderRequest = useRef(0);
+  useEffect(() => {
+    if (folderRequest <= lastFolderRequest.current) return;
+    lastFolderRequest.current = folderRequest;
+    void run(openFolder);
+  }, [folderRequest, openFolder, run]);
 
   async function openEntry(entry: WorkspaceEntry) {
     if (!bridge) return;
@@ -161,6 +196,15 @@ export function WorkspaceEditorView({ onDirty, directoryHint }: { onDirty: (dirt
       setDrafts((existing) => [...existing, { ...file, edited: file.text }]);
     }
     setActive(entry.path);
+  }
+
+  async function createFile() {
+    if (!bridge || !newName.trim()) return;
+    const file = await bridge.create(directory ? `${directory}/${newName.trim()}` : newName.trim());
+    setDrafts((existing) => [...existing, { ...file, edited: file.text }]);
+    setActive(file.path);
+    setNewName('');
+    await showFolder(directory);
   }
 
   async function save() {
@@ -178,35 +222,36 @@ export function WorkspaceEditorView({ onDirty, directoryHint }: { onDirty: (dirt
     setGeneration((value) => value + 1);
   }
 
-  return (
-    <div className="vdo-editor-workspace" onKeyDown={(event) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
-        event.preventDefault();
-        void run(save);
-      }
-    }}>
-      <header className="vdo-workspace-actions">
-        <h1>Editor</h1>
-        <button type="button" className="cc-btn cc-btn-primary" disabled={!bridge || busy} onClick={() => void run(openFolder)}>{directoryHint && root !== directoryHint ? 'Open mission folder' : 'Open folder'}</button>
-        {bridge && <button type="button" className="cc-btn" aria-expanded={showClone} disabled={busy}
-          onClick={() => setShowClone((value) => !value)}>Clone GitHub repo</button>}
-        {root && <button type="button" className="cc-btn" disabled={busy} onClick={() => void run(async () => {
-          if (bridge) setDiff(await bridge.diff());
-        })}>Git diff</button>}
-      </header>
-      {showClone && bridge && <form className="vdo-workspace-actions" onSubmit={(event) => {
-        event.preventDefault();
-        void run(() => switchFolder(() => bridge.cloneGitHub(cloneSlug.trim())));
-      }}>
-        <label>Repository<input className="cc-input" value={cloneSlug} placeholder="owner/repository" required
-          onChange={(event) => setCloneSlug(event.target.value)} /></label>
-        <button type="submit" className="cc-btn" disabled={busy}>Choose destination and clone</button>
-      </form>}
-      {!bridge && <p>Open VDO desktop to edit local files.</p>}
-      <p role="status">{message}</p>
-      {root && <div className="vdo-editor-layout">
-        <aside aria-label="File explorer">
-          <strong title={root}>{root}</strong>
+  const explorer = (
+        <aside className="vdo-file-explorer" aria-label="File explorer">
+          <strong title={root}>{root.split('/').at(-1)}</strong>
+          <details>
+            <summary>Search project</summary>
+            <form onSubmit={(event) => {
+              event.preventDefault();
+              void run(async () => { if (bridge) setMatches(await bridge.search(query)); });
+            }}>
+              <input aria-label="Search project text" className="cc-input" value={query} required maxLength={240}
+                onChange={(event) => setQuery(event.target.value)} />
+              <button type="submit" className="cc-btn" disabled={busy}>Search</button>
+            </form>
+            {matches && (matches.length ? <ul>
+              {matches.map((hit) => <li key={JSON.stringify([hit.path, hit.line])}>
+                <button type="button" className="ag-ghost-btn" disabled={busy} title={hit.text} onClick={() => void run(async () => {
+                  await openEntry({ path: hit.path, name: hit.path, directory: false });
+                  setJump(hit);
+                })}><span>{hit.path}:{hit.line}</span></button>
+              </li>)}
+            </ul> : <p>No matches</p>)}
+          </details>
+          <details>
+            <summary>New file</summary>
+            <form onSubmit={(event) => { event.preventDefault(); void run(createFile); }}>
+              <input aria-label="New filename" className="cc-input" value={newName} required
+                onChange={(event) => setNewName(event.target.value)} />
+              <button type="submit" className="cc-btn" disabled={busy}>Create file</button>
+            </form>
+          </details>
           {directory && <button type="button" className="cc-btn" disabled={busy}
             onClick={() => void run(() => showFolder(directory.split('/').slice(0, -1).join('/')))}>Parent folder</button>}
           <label>
@@ -225,25 +270,10 @@ export function WorkspaceEditorView({ onDirty, directoryHint }: { onDirty: (dirt
             ))}
           </ul>
         </aside>
-        <section aria-label="Open files">
-          {drafts.length > 0 && <div className="vdo-workspace-actions" role="group" aria-label="Open files">
-            {drafts.map((file) => <button key={file.path} type="button" className="cc-btn" title={file.path}
-              aria-pressed={file.path === active} disabled={busy} onClick={() => setActive(file.path)}>
-              {file.path.split('/').at(-1)}{file.edited !== file.text ? ' *' : ''}
-            </button>)}
-          </div>}
-          {draft && <>
-            <div className="vdo-workspace-actions vdo-editor-file-toolbar">
-              <code>{draft.path}</code>
-              <button type="button" className="cc-btn" disabled={busy} onClick={() => void run(reload)}>Reload</button>
-              <button type="button" className="cc-btn cc-btn-primary" disabled={busy || draft.text === draft.edited}
-                onClick={() => void run(save)}>Save</button>
-            </div>
-            <CodeSurface key={`${draft.path}:${generation}`} file={{ ...draft, text: draft.edited }} onEdit={(edited) =>
-              setDrafts((existing) => existing.map((file) => file.path === draft.path ? { ...file, edited } : file))} />
-          </>}
-          {!draft && <p><Code size={16} /> Select a file to edit.</p>}
-          <details className="vdo-editor-diff">
+  );
+
+  const projectTasks = (
+          <details className="vdo-editor-diff" open={taskHost ? true : undefined}>
             <summary>Project tasks and Docker Compose</summary>
             <div className="vdo-workspace-actions" role="group" aria-label="Project commands">
               {([
@@ -273,6 +303,59 @@ export function WorkspaceEditorView({ onDirty, directoryHint }: { onDirty: (dirt
               </>}
             </>}
           </details>
+  );
+
+  return (
+    <div className="vdo-editor-workspace" onKeyDown={(event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        void run(save);
+      }
+    }}>
+      <header className="vdo-workspace-actions">
+        {!explorerHost && <h1>Editor</h1>}
+        <button type="button" className="cc-btn cc-btn-primary" disabled={!bridge || busy} onClick={() => void run(openFolder)}>{directoryHint && root !== directoryHint ? 'Open mission folder' : 'Open folder'}</button>
+        {bridge && <button type="button" className="cc-btn" aria-expanded={showClone} disabled={busy}
+          onClick={() => setShowClone((value) => !value)}>Clone GitHub repo</button>}
+        {root && onAskAboutFolder && <button type="button" className="cc-btn" disabled={busy}
+          onClick={() => void run(() => onAskAboutFolder(root))}>Ask an agent</button>}
+        {root && onToggleTasks && <button type="button" className="cc-btn" aria-pressed={tasksOpen}
+          onClick={onToggleTasks}>Tasks</button>}
+        {root && <button type="button" className="cc-btn" disabled={busy} onClick={() => void run(async () => {
+          if (bridge) setDiff(await bridge.diff());
+        })}>Git diff</button>}
+      </header>
+      {showClone && bridge && <form className="vdo-workspace-actions" onSubmit={(event) => {
+        event.preventDefault();
+        void run(() => switchFolder(() => bridge.cloneGitHub(cloneSlug.trim())));
+      }}>
+        <label>Repository<input className="cc-input" value={cloneSlug} placeholder="owner/repository" required
+          onChange={(event) => setCloneSlug(event.target.value)} /></label>
+        <button type="submit" className="cc-btn" disabled={busy}>Choose destination and clone</button>
+      </form>}
+      {!bridge && <p>Open VDO desktop to edit local files.</p>}
+      <p role="status">{message}</p>
+      {root && <div className={explorerHost ? "vdo-editor-layout vdo-editor-layout-docked" : "vdo-editor-layout"}>
+        {explorerHost ? createPortal(explorer, explorerHost) : explorer}
+        <section aria-label="Open files">
+          {drafts.length > 0 && <div className="vdo-workspace-actions" role="group" aria-label="Open files">
+            {drafts.map((file) => <button key={file.path} type="button" className="cc-btn" title={file.path}
+              aria-pressed={file.path === active} disabled={busy} onClick={() => setActive(file.path)}>
+              {file.path.split('/').at(-1)}{file.edited !== file.text ? ' *' : ''}
+            </button>)}
+          </div>}
+          {draft && <>
+            <div className="vdo-workspace-actions vdo-editor-file-toolbar">
+              <code>{draft.path}</code>
+              <button type="button" className="cc-btn" disabled={busy} onClick={() => void run(reload)}>Reload</button>
+              <button type="button" className="cc-btn cc-btn-primary" disabled={busy || draft.text === draft.edited}
+                onClick={() => void run(save)}>Save</button>
+            </div>
+            <CodeSurface jump={jump} key={`${draft.path}:${generation}`} file={{ ...draft, text: draft.edited }} onEdit={(edited) =>
+              setDrafts((existing) => existing.map((file) => file.path === draft.path ? { ...file, edited } : file))} />
+          </>}
+          {!draft && <p><Code size={16} /> Select a file to edit.</p>}
+          {taskHost ? createPortal(projectTasks, taskHost) : projectTasks}
           {diff && <details open className="vdo-editor-diff">
             <summary>Git status and tracked diff</summary>
             <pre>{[diff.status, diff.patch].filter(Boolean).join('\n') || 'No changes.'}</pre>

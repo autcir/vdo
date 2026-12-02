@@ -128,14 +128,13 @@ function nowIso(): string {
 function defaultIntegrations(): StoredIntegration[] {
   const erosUrl = process.env.EROS_API_URL?.trim() || undefined;
   const ohUrl = process.env.OPENHANDS_API_URL?.trim() || undefined;
-  const hasGithubToken = Boolean(process.env.GITHUB_TOKEN?.trim());
   return [
     {
       id: 'eros',
       name: 'EROS Control Plane',
       tier: 'P0',
       description: 'Versioned PostgreSQL control plane for canonical projects, tasks, runs, policies, budgets, and approvals.',
-      status: erosUrl ? 'connected' : 'unconfigured',
+      status: erosUrl ? 'unverified' : 'unconfigured',
       endpointUrl: erosUrl,
       capabilities: ['projects', 'tasks', 'runs', 'approvals', 'policies', 'budgets', 'audit'],
     },
@@ -144,7 +143,7 @@ function defaultIntegrations(): StoredIntegration[] {
       name: 'GitHub REST API',
       tier: 'P0',
       description: 'Live repository metadata, branches, commits, pull requests, issues, Actions CI/CD workflows, and releases.',
-      status: hasGithubToken ? 'connected' : 'connected',
+      status: 'unverified',
       endpointUrl: 'https://api.github.com',
       capabilities: ['repositories', 'pull_requests', 'commits', 'issues', 'actions_ci', 'releases'],
     },
@@ -153,7 +152,7 @@ function defaultIntegrations(): StoredIntegration[] {
       name: 'OpenHands Agent Server',
       tier: 'P0',
       description: 'External coding & DevOps agent execution server. AutCir supervises and approves without running code locally.',
-      status: ohUrl ? 'connected' : 'unconfigured',
+      status: ohUrl ? 'unverified' : 'unconfigured',
       endpointUrl: ohUrl,
       capabilities: ['dispatch_run', 'stop_run', 'event_stream', 'health_check'],
     },
@@ -194,8 +193,8 @@ function defaultIntegrations(): StoredIntegration[] {
       id: 'slack',
       name: 'Slack Operations Alerts',
       tier: 'P2',
-      description: 'Incident and approval alerting via server-side Slack Incoming Webhook or Bot Token.',
-      status: 'unconfigured',
+      description: 'Slack alert delivery is not available in the VDO desktop workspace.',
+      status: 'not_implemented',
       capabilities: ['incident_alerts', 'approval_notifications'],
     },
     {
@@ -371,7 +370,11 @@ export class CommandCenterStore {
         const base = createEmptyState();
         const mergedIntegrations = base.integrations.map((def) => {
           const existing = parsed.integrations?.find((i) => i.id === def.id);
-          return existing ? { ...def, ...existing } : def;
+          if (!existing) return def;
+          const merged = { ...def, ...existing };
+          if (def.id === 'slack') return { ...merged, status: def.status, description: def.description };
+          if (merged.status === 'connected' && !merged.lastCheckedAt) merged.status = 'unverified';
+          return merged;
         });
         const mergedVerticals =
           Array.isArray(parsed.verticals) && parsed.verticals.length > 0
@@ -404,7 +407,14 @@ export class CommandCenterStore {
               : base.agentSkills,
           capabilities:
             Array.isArray(parsed.capabilities) && parsed.capabilities.length > 0
-              ? parsed.capabilities
+              ? parsed.capabilities.map((cap) => {
+                  const fabricatedGitHubCheck = cap.id === 'cap-github-mcp' && cap.lastVerifiedAt === cap.updatedAt && !parsed.capabilitySnapshots?.length;
+                  if (cap.status === 'connected' && (!cap.lastVerifiedAt || fabricatedGitHubCheck)) {
+                    const { lastVerifiedAt: _lastVerifiedAt, ...unchecked } = cap;
+                    return { ...unchecked, status: 'unverified' as const };
+                  }
+                  return cap;
+                })
               : base.capabilities,
           telemetrySpans: Array.isArray(parsed.telemetrySpans) ? parsed.telemetrySpans : [],
           continuousReports: Array.isArray(parsed.continuousReports) ? parsed.continuousReports : [],

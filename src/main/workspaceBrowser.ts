@@ -208,7 +208,10 @@ export function registerWorkspaceBrowser(isMain: (window: BrowserWindow | null) 
           throw new Error('Browser access revoked');
         }
         agent = listener;
-        return listener.access;
+        const mcpScriptPath = app.isPackaged
+          ? join(process.resourcesPath, 'vdo-tools', 'vdo-browser-mcp.mjs')
+          : join(app.getAppPath(), 'scripts', 'vdo-browser-mcp.mjs');
+        return { ...listener.access, mcpScriptPath };
       },
       async selection() {
         const current = revision;

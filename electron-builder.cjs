@@ -50,6 +50,7 @@ module.exports = {
     'out/**',
     // The backend ships beside app.asar as resources/backend (extraResources below), never inside it.
     '!out/backend{,/**/*}',
+    '!out/vdo-tools{,/**/*}',
     // The build's source maps (electron.vite.config.ts) stay in out/ to read stack traces with, outside the app, and the
     // dependencies' maps stay out too.
     '!**/*.map',
@@ -75,7 +76,7 @@ module.exports = {
     'src/renderer/src/assets/fonts/GeistMono-OFL.txt',
   ].map((from) => ({ from, to: `licenses/${from.split('/').pop()}` }))
     // This build's id, outside app.asar so a running yoji can see that another build replaced it (src/main/bundle.ts).
-    .concat({ from: 'out/main/build-id', to: 'build-id' })
+    .concat({ from: 'out/main/build-id', to: 'build-id' }, { from: 'out/vdo-tools', to: 'vdo-tools' })
     // The backend first run puts on a Convex deployment from a deploy key (scripts/backendKit.mjs, src/main/deploySetup.ts),
     // outside app.asar because the Convex CLI in it runs esbuild's own binary. sign.cjs signs that binary on a Mac.
     // electron-builder always drops a node_modules at the top of a copied folder, so that one is copied on its own.
