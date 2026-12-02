@@ -1,3 +1,4 @@
+import { McpCatalog } from './McpCatalog';
 import { useId, useState, type FormEvent } from 'react';
 import { api } from '../apiClient';
 import type { DockerContainer, GitHubWorkspace } from '../../../../shared/workspaceTools';
@@ -99,6 +100,7 @@ export function WorkspaceToolsView({ desktop }: { desktop: boolean }) {
               </>
             )}
           </section>
+          <McpCatalog />
           <section aria-labelledby="vdo-docker-heading">
             <h2 id="vdo-docker-heading">Docker</h2>
             <button type="button" className="cc-btn" disabled={dockerBusy} onClick={() => void useDocker(refreshContainers)}>

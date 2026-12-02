@@ -4613,3 +4613,22 @@
   gap: 6px;
   margin-block: 6px;
 }
+
+.vdo-local-terminal {
+  height: 190px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 6px;
+  margin-block: 8px;
+  background: #000;
+}
+
+.vdo-code-suggestions {
+  max-height: 135px;
+  overflow: auto;
+  padding-block: 4px;
+}
+
+.vdo-code-suggestions .vdo-workspace-actions {
+  margin-block: 4px;
+}

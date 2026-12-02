@@ -1,4 +1,4 @@
-import type { DockerContainer, GitHubWorkspace } from '../../../shared/workspaceTools';
+import type { DockerContainer, GitHubWorkspace, McpRegistryEntry } from '../../../shared/workspaceTools';
 import type {
   Agent,
   AgentRun,
@@ -133,6 +133,9 @@ export const api = {
   openDesktopWorkspace: () => request<{ token: string; user: UserPublic }>('/desktop/session', { method: 'POST' }),
   closeHerdrWorktree: (id: string) => request<{ session: HerdrSession }>(
     `/autonomous/herdr/sessions/${encodeURIComponent(id)}/close-worktree`, { method: 'POST' },
+  ),
+  searchMcpRegistry: (search: string) => request<{ entries: McpRegistryEntry[] }>(
+    `/desktop/tools/mcp-registry?search=${encodeURIComponent(search)}`,
   ),
   getWorkspaceGitHub: (repo: string) => request<GitHubWorkspace>(`/desktop/tools/github?repo=${encodeURIComponent(repo)}`),
   getDockerContainers: () => request<{ containers: DockerContainer[] }>('/desktop/tools/docker'),

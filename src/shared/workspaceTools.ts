@@ -13,3 +13,11 @@ export interface DockerContainer {
   Status: string;
   Ports: string;
 }
+
+export interface McpRegistryEntry {
+  name: string;
+  version: string;
+  description: string;
+  source?: string;
+  remote?: string;
+}

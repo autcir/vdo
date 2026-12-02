@@ -12,3 +12,13 @@ Editing local files does not require a VDO account. Agent providers and remote t
 For GitHub context, see the [official GitHub MCP read-only configuration](https://github.com/github/github-mcp-server/blob/main/docs/server-configuration.md). Browse the [official MCP Registry](https://github.com/modelcontextprotocol/registry) for tools and review the publisher, runtime command and permissions before enabling them in your agent client. VDO's [team guide](vdo-team.md) covers skills and mission reviews.
 
 Report a problem with the VDO version, distro, install format and reproduction steps at [GitHub Issues](https://github.com/autcir/vdo/issues). Keep credentials, private paths and browser access files out of the report.
+
+## Candidate 0.1.5-beta.2
+
+In **Editor → Git diff**, save the current file, stage it, review the staged diff and enter a commit message. **Push branch** sends committed changes to the same branch on `origin` after confirmation. VDO requires a refreshed staged diff if the index changes before commit.
+
+In **Editor → Tasks → Open local shell**, the Linux terminal starts in the selected workspace. **Code suggestions** in JavaScript and TypeScript files queries the local TypeScript language server on your PATH. Install `typescript-language-server` and an upstream-supported TypeScript version to enable it.
+
+In **GitHub & Docker → MCP Registry**, search the official registry. VDO shows active entries and lets you copy an advertised HTTPS endpoint. Configure and authorize the endpoint in your MCP client.
+
+The candidate still needs managed third-party extension installation, wider language and editor support, automatic updates, and verification of GitHub pull request delivery.

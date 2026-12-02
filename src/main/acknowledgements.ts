@@ -12,6 +12,7 @@ export const LICENSE_FILES = [
   { title: 'yoji notice', from: 'NOTICE' },
   { title: 'Third-party notices', from: 'THIRD_PARTY_NOTICES.md' },
   { title: 'Third-party licences', from: 'licenses/THIRD_PARTY_LICENSES.txt' },
+  { title: 'Terminal licences', from: 'licenses/VDO_TERMINAL_LICENSES.txt' },
   { title: 'GNU LGPL 3.0 (heic-to)', from: 'licenses/LGPL-3.0.txt' },
   { title: 'GNU GPL 3.0', from: 'licenses/GPL-3.0.txt' },
   { title: 'Inter (SIL Open Font License 1.1)', from: 'src/renderer/src/assets/fonts/Inter-OFL.txt' },

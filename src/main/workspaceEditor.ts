@@ -1,9 +1,11 @@
+import type { IPty } from 'node-pty';
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { promisify } from 'node:util';
 import { app, BrowserWindow, dialog, type WebContents } from 'electron';
+import { createWorkspaceLanguageServer } from './workspaceLanguageServer';
 import { ipcHandle } from './guard';
 import { localDockerInvocation } from './workspaceTools';
 import { redactSecrets } from '../server/security';
@@ -16,6 +18,112 @@ const execute = promisify(execFile);
 export function registerWorkspaceEditor(isMain: (window: BrowserWindow | null) => boolean): void {
   const roots = new WeakMap<WebContents, string>();
   const jobs = new Map<string, { root: string; view: WorkspaceJob; child: ChildProcess }>();
+
+  const shells = new Map<WebContents, { id: string; root: string; pty: IPty; output: string; exitCode?: number }>();
+
+  const languageServers = new Map<WebContents, { root: string; server: ReturnType<typeof createWorkspaceLanguageServer> }>();
+
+  const managedSenders = new WeakSet<WebContents>();
+
+  function trackSender(sender: WebContents) {
+    if (managedSenders.has(sender)) return;
+    managedSenders.add(sender);
+    sender.once('destroyed', () => { closeShell(sender); closeLanguageServer(sender); });
+  }
+
+  function closeLanguageServer(sender: WebContents) {
+    languageServers.get(sender)?.server.close();
+    languageServers.delete(sender);
+  }
+
+  ipcHandle('workspace-editor:language', async ({ sender }, path: unknown, text: unknown, line: unknown, character: unknown) => {
+    const root = rootFor(sender);
+    if (typeof path !== 'string' || !/\.[cm]?[jt]sx?$/i.test(path) || typeof text !== 'string' ||
+      Buffer.byteLength(text) > maxText || typeof line !== 'number' || typeof character !== 'number' ||
+      !Number.isInteger(line) || !Number.isInteger(character) || line < 0 || character < 0) {
+      throw new Error('Code suggestions are available for JavaScript and TypeScript files.');
+    }
+    const file = scoped(root, path);
+    let active = languageServers.get(sender);
+    if (!active || active.root !== root) {
+      closeLanguageServer(sender);
+      active = { root, server: createWorkspaceLanguageServer(root) };
+      languageServers.set(sender, active);
+      trackSender(sender);
+    }
+    try {
+      return await active.server.complete(file, text, { line, character });
+    } catch (error) {
+      if (languageServers.get(sender) === active) closeLanguageServer(sender);
+      throw error;
+    }
+  });
+
+  function closeShell(sender: WebContents) {
+    const shell = shells.get(sender);
+    if (!shell) return;
+    shells.delete(sender);
+    if (shell.exitCode === undefined) shell.pty.kill();
+  }
+
+  function terminalSize(cols: unknown, rows: unknown) {
+    if (typeof cols !== 'number' || typeof rows !== 'number' || !Number.isInteger(cols) ||
+      !Number.isInteger(rows) || cols < 2 || cols > 500 || rows < 2 || rows > 300) {
+      throw new Error('Invalid terminal size.');
+    }
+    return { cols, rows };
+  }
+
+  function shellFor(sender: WebContents, id: unknown) {
+    const root = rootFor(sender);
+    const shell = shells.get(sender);
+    if (!shell || shell.id !== id || shell.root !== root) throw new Error('Terminal is closed.');
+    return shell;
+  }
+
+  ipcHandle('workspace-editor:shell-start', async ({ sender }, cols: unknown, rows: unknown) => {
+    const root = rootFor(sender);
+    if (process.platform !== 'linux') throw new Error('The local terminal in this beta requires Linux.');
+    const dimensions = terminalSize(cols, rows);
+    const { spawn: spawnPty } = await import('node-pty');
+    if (sender.isDestroyed() || rootFor(sender) !== root) throw new Error('The active workspace changed.');
+    closeShell(sender);
+    const env = { ...process.env };
+    delete env.AUTCIR_ENCRYPTION_KEY;
+    delete env.ELECTRON_RUN_AS_NODE;
+    const binary = env.SHELL && isAbsolute(env.SHELL) && existsSync(env.SHELL) ? env.SHELL : '/bin/sh';
+    const pty = spawnPty(binary, [], { name: 'xterm-256color', cwd: root, env, ...dimensions });
+    const shell: { id: string; root: string; pty: IPty; output: string; exitCode?: number } =
+      { id: randomUUID(), root, pty, output: '' };
+    shells.set(sender, shell);
+    pty.onData((data) => { shell.output = (shell.output + data).slice(-256 * 1024); });
+    pty.onExit(({ exitCode }) => { shell.exitCode = exitCode; });
+    trackSender(sender);
+    return shell.id;
+  });
+
+  ipcHandle('workspace-editor:shell-read', ({ sender }, id: unknown) => {
+    const shell = shellFor(sender, id);
+    const { output, exitCode } = shell;
+    shell.output = '';
+    return { output, exitCode };
+  });
+
+  ipcHandle('workspace-editor:shell-write', ({ sender }, id: unknown, input: unknown) => {
+    const shell = shellFor(sender, id);
+    if (typeof input !== 'string' || Buffer.byteLength(input) > 65536) throw new Error('Terminal input is too large.');
+    if (shell.exitCode === undefined) shell.pty.write(input);
+  });
+
+  ipcHandle('workspace-editor:shell-resize', ({ sender }, id: unknown, cols: unknown, rows: unknown) => {
+    const shell = shellFor(sender, id);
+    const size = terminalSize(cols, rows);
+    if (shell.exitCode === undefined) shell.pty.resize(size.cols, size.rows);
+  });
+
+  ipcHandle('workspace-editor:shell-close', ({ sender }, id: unknown) => {
+    if (shells.get(sender)?.id === id) closeShell(sender);
+  });
 
   function folderRecord() {
     return join(app.getPath('userData'), 'last-workspace.json');
@@ -31,6 +139,7 @@ export function registerWorkspaceEditor(isMain: (window: BrowserWindow | null) =
     } finally {
       rmSync(temporary, { force: true });
     }
+    if (roots.get(sender) !== root) { closeShell(sender); closeLanguageServer(sender); }
     roots.set(sender, root);
   }
 
@@ -44,7 +153,7 @@ export function registerWorkspaceEditor(isMain: (window: BrowserWindow | null) =
     job.view.status = 'stopping';
   }
 
-  app.once('will-quit', () => jobs.forEach(stopJob));
+  app.once('will-quit', () => { jobs.forEach(stopJob); shells.forEach((_shell, sender) => closeShell(sender)); languageServers.forEach((_language, sender) => closeLanguageServer(sender)); });
 
   function rootFor(sender: WebContents): string {
     const root = roots.get(sender);
@@ -285,15 +394,54 @@ export function registerWorkspaceEditor(isMain: (window: BrowserWindow | null) =
     });
   });
 
+  async function git(root: string, args: string[], timeout = 8000) {
+    try {
+      return (await execute('git', ['--no-pager', '--literal-pathspecs', '-C', root, ...args], {
+        timeout, maxBuffer: 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+      })).stdout;
+    } catch (error) {
+      const failure = error as { stderr?: string; code?: string };
+      throw new Error(redactSecrets(failure.stderr?.trim() || (failure.code === 'ENOENT'
+        ? 'Install Git to use source control.' : 'Git could not complete the command.')));
+    }
+  }
+
+  const diffOptions = ['--no-ext-diff', '--no-textconv', '--no-color'];
   ipcHandle('workspace-editor:diff', async ({ sender }) => {
     const root = rootFor(sender);
-    const git = async (args: string[]) => (await execute('git', ['--no-pager', '-C', root, ...args], {
-      timeout: 5000, maxBuffer: 512 * 1024,
-    })).stdout;
-    const [status, patch] = await Promise.all([
-      git(['status', '--short', '--untracked-files=normal']),
-      git(['diff', '--no-ext-diff', '--no-textconv', '--no-color', 'HEAD', '--', '.']),
+    const [branch, status, stagedPatch] = await Promise.all([
+      git(root, ['rev-parse', '--abbrev-ref', 'HEAD']).catch(() => git(root, ['symbolic-ref', '--short', 'HEAD'])),
+      git(root, ['status', '--short', '--untracked-files=normal']),
+      git(root, ['diff', ...diffOptions, '--cached']),
     ]);
-    return { status, patch };
+    const patch = await git(root, ['diff', ...diffOptions, 'HEAD', '--', '.'])
+      .catch(() => git(root, ['diff', ...diffOptions, '--', '.']));
+    const stagedTree = stagedPatch ? (await git(root, ['write-tree'])).trim() : null;
+    return { branch: branch.trim(), status, patch, stagedPatch, stagedTree };
+  });
+
+  ipcHandle('workspace-editor:git', async ({ sender }, input: unknown) => {
+    const root = rootFor(sender);
+    if (!input || typeof input !== 'object') throw new Error('Invalid Git operation.');
+    const { action, path, message, stagedTree, branch } = input as Record<string, unknown>;
+    if (action === 'stage') {
+      if (typeof path !== 'string' || !path || !lstatSync(scoped(root, path)).isFile()) throw new Error('Select one file to stage.');
+      await git(root, ['add', '--', path]);
+      return 'File staged.';
+    }
+    if (action === 'commit') {
+      if (typeof message !== 'string' || !message.trim() || message.length > 2000 || message.includes('\0')) throw new Error('Enter a commit message.');
+      if (typeof stagedTree !== 'string' || !/^[0-9a-f]{40,64}$/.test(stagedTree) ||
+        (await git(root, ['write-tree'])).trim() !== stagedTree) {
+        throw new Error('Staged files changed. Refresh Git diff before committing.');
+      }
+      return (await git(root, ['commit', '-m', message.trim()], 60000)).trim();
+    }
+    if (action === 'push') {
+      const current = (await git(root, ['symbolic-ref', '--short', 'HEAD'])).trim();
+      if (branch !== current) throw new Error('The active branch changed. Refresh Git diff before pushing.');
+      return (await git(root, ['push', '--no-force', '--porcelain', 'origin', `HEAD:refs/heads/${current}`], 60000)).trim();
+    }
+    throw new Error('Unsupported Git operation.');
   });
 }

@@ -1,3 +1,4 @@
+import { WorkspaceTerminal } from './WorkspaceTerminal';
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 import { Code, File, Folder } from 'lucide-react';
@@ -6,9 +7,13 @@ import { javascript } from '@codemirror/lang-javascript';
 import { css } from '@codemirror/lang-css';
 import { html } from '@codemirror/lang-html';
 import { json } from '@codemirror/lang-json';
-import type { WorkspaceCommand, WorkspaceEntry, WorkspaceJob, WorkspaceMatch, WorkspaceText } from '../../../../shared/workspaceEditor';
+import type { WorkspaceCommand, WorkspaceEntry, WorkspaceGitState, WorkspaceJob, WorkspaceLanguageResult, WorkspaceMatch, WorkspaceText } from '../../../../shared/workspaceEditor';
 
 function CodeSurface({ file, onEdit, jump }: { file: WorkspaceText; onEdit: (text: string) => void; jump?: { path: string; line: number } }) {
+  const languageBridge = window.yoji?.workspaceEditor;
+  const [languageResult, setLanguageResult] = useState<(WorkspaceLanguageResult & { source: string; from: number; to: number })>();
+  const [languageBusy, setLanguageBusy] = useState(false);
+  const [languageError, setLanguageError] = useState('');
   const parent = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView | null>(null);
   const initial = useRef(file);
@@ -53,7 +58,55 @@ function CodeSurface({ file, onEdit, jump }: { file: WorkspaceText; onEdit: (tex
     view.dispatch({ selection: { anchor: view.state.doc.line(Math.min(jump.line, view.state.doc.lines)).from }, scrollIntoView: true });
     view.focus();
   }, [file.path, jump]);
-  return <div className="vdo-code-surface" ref={parent} />;
+  async function getSuggestions() {
+    const view = editor.current;
+    if (!view || !languageBridge) return;
+    const source = view.state.doc.toString();
+    const to = view.state.selection.main.head;
+    const currentLine = view.state.doc.lineAt(to);
+    const prefix = source.slice(currentLine.from, to).match(/[\w$]+$/)?.[0] ?? '';
+    setLanguageBusy(true);
+    setLanguageError('');
+    setLanguageResult(undefined);
+    try {
+      const result = await languageBridge.suggest(file.path, source, currentLine.number - 1, to - currentLine.from);
+      setLanguageResult({ ...result, source, from: to - prefix.length, to });
+    } catch (error) {
+      setLanguageError(error instanceof Error ? error.message : 'The language server did not respond.');
+    } finally {
+      setLanguageBusy(false);
+    }
+  }
+
+  return <>
+    <div className="vdo-code-surface" ref={parent} />
+    {languageBridge && /\.[cm]?[jt]sx?$/i.test(file.path) && <div className="vdo-code-suggestions">
+      <button type="button" className="cc-btn cc-btn-sm" title="Request code suggestions at the cursor"
+        disabled={languageBusy} onClick={() => void getSuggestions()}>{languageBusy ? 'Getting suggestions…' : 'Code suggestions'}</button>
+      {languageError && <p role="status">{languageError}</p>}
+      {languageResult && <>
+        {languageResult.suggestions.length > 0 ? <div className="vdo-workspace-actions" aria-label="Code suggestions">
+          {languageResult.suggestions.slice(0, 24).map((suggestion) => <button key={suggestion} type="button" className="cc-btn cc-btn-sm"
+            onClick={() => {
+              const view = editor.current;
+              if (!view) return;
+              if (view.state.doc.toString() !== languageResult.source) {
+                setLanguageError('The file changed. Request suggestions again.');
+                setLanguageResult(undefined);
+                return;
+              }
+              view.dispatch({ changes: { from: languageResult.from, to: languageResult.to, insert: suggestion },
+                selection: { anchor: languageResult.from + suggestion.length } });
+              view.focus();
+              setLanguageResult(undefined);
+            }}>{suggestion}</button>)}
+        </div> : <p>No suggestions at the cursor.</p>}
+        {languageResult.diagnostics.length > 0 && <ul aria-label="Language server diagnostics">
+          {languageResult.diagnostics.map(({ line, message }, index) => <li key={index}>Line {line} · {message}</li>)}
+        </ul>}
+      </>}
+    </div>}
+  </>;
 }
 
 type Draft = WorkspaceText & { edited: string };
@@ -77,6 +130,7 @@ export function WorkspaceEditorView({ onDirty, directoryHint, explorerHost, task
   const [filter, setFilter] = useState('');
   const [newName, setNewName] = useState('');
   const [query, setQuery] = useState('');
+  const [shellOpen, setShellOpen] = useState(false);
   const [matches, setMatches] = useState<WorkspaceMatch[]>();
   const [jump, setJump] = useState<{ path: string; line: number }>();
   const [cloneSlug, setCloneSlug] = useState('');
@@ -84,7 +138,8 @@ export function WorkspaceEditorView({ onDirty, directoryHint, explorerHost, task
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [active, setActive] = useState('');
   const [generation, setGeneration] = useState(0);
-  const [diff, setDiff] = useState<{ status: string; patch: string }>();
+  const [diff, setDiff] = useState<WorkspaceGitState>();
+  const [commitMessage, setCommitMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [jobs, setJobs] = useState<WorkspaceJob[]>([]);
@@ -166,6 +221,7 @@ export function WorkspaceEditorView({ onDirty, directoryHint, explorerHost, task
     setMatches(undefined);
     setQuery('');
     setNewName('');
+    setShellOpen(false);
     setJump(undefined);
     setDiff(undefined);
     setJobs([]);
@@ -275,6 +331,9 @@ export function WorkspaceEditorView({ onDirty, directoryHint, explorerHost, task
   const projectTasks = (
           <details className="vdo-editor-diff" open={taskHost ? true : undefined}>
             <summary>Project tasks and Docker Compose</summary>
+            {bridge && <button type="button" className="cc-btn" aria-pressed={shellOpen}
+              onClick={() => setShellOpen((open) => !open)}>{shellOpen ? 'Close local shell' : 'Open local shell'}</button>}
+            {shellOpen && bridge && <WorkspaceTerminal bridge={bridge} />}
             <div className="vdo-workspace-actions" role="group" aria-label="Project commands">
               {([
                 ['dev', 'Run dev'], ['test', 'Run tests'], ['build', 'Build'],
@@ -356,9 +415,36 @@ export function WorkspaceEditorView({ onDirty, directoryHint, explorerHost, task
           </>}
           {!draft && <p><Code size={16} /> Select a file to edit.</p>}
           {taskHost ? createPortal(projectTasks, taskHost) : projectTasks}
-          {diff && <details open className="vdo-editor-diff">
-            <summary>Git status and tracked diff</summary>
-            <pre>{[diff.status, diff.patch].filter(Boolean).join('\n') || 'No changes.'}</pre>
+          {diff && bridge && <details open className="vdo-editor-diff">
+            <summary>Source control · {diff.branch}</summary>
+            <div className="vdo-workspace-actions">
+              {draft && <button type="button" className="cc-btn" disabled={busy || draft.text !== draft.edited}
+                onClick={() => void run(async () => {
+                  setMessage(await bridge.git({ action: 'stage', path: draft.path }));
+                  setDiff(await bridge.diff());
+                })}>Stage current file</button>}
+              <button type="button" className="cc-btn" disabled={busy || diff.branch === 'HEAD'}
+                onClick={() => {
+                  if (!window.confirm(`Push committed changes on ${diff.branch} to origin?`)) return;
+                  void run(async () => setMessage(await bridge.git({ action: 'push', branch: diff.branch })));
+                }}>Push branch</button>
+            </div>
+            {diff.stagedTree && <form className="vdo-workspace-actions" onSubmit={(event) => {
+              event.preventDefault();
+              const stagedTree = diff.stagedTree;
+              if (!stagedTree) return;
+              void run(async () => {
+                setMessage(await bridge.git({ action: 'commit', message: commitMessage, stagedTree }));
+                setCommitMessage('');
+                setDiff(await bridge.diff());
+              });
+            }}>
+              <label>Commit staged changes<input className="cc-input" value={commitMessage} required maxLength={2000}
+                onChange={(event) => setCommitMessage(event.target.value)} /></label>
+              <button className="cc-btn cc-btn-primary" disabled={busy || !commitMessage.trim()}>Commit</button>
+            </form>}
+            {diff.stagedPatch && <pre aria-label="Staged diff">{diff.stagedPatch}</pre>}
+            <pre aria-label="Working tree diff">{[diff.status, diff.patch].filter(Boolean).join('\n') || 'No changes.'}</pre>
           </details>}
         </section>
       </div>}

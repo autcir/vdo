@@ -26,6 +26,13 @@ const bridge: YojiBridge = {
     read: (path) => ipcRenderer.invoke('workspace-editor:read', path),
     save: (file) => ipcRenderer.invoke('workspace-editor:save', file),
     diff: () => ipcRenderer.invoke('workspace-editor:diff'),
+    git: (action) => ipcRenderer.invoke('workspace-editor:git', action),
+    startShell: (cols, rows) => ipcRenderer.invoke('workspace-editor:shell-start', cols, rows),
+    readShell: (id) => ipcRenderer.invoke('workspace-editor:shell-read', id),
+    writeShell: (id, text) => ipcRenderer.invoke('workspace-editor:shell-write', id, text),
+    resizeShell: (id, cols, rows) => ipcRenderer.invoke('workspace-editor:shell-resize', id, cols, rows),
+    closeShell: (id) => ipcRenderer.invoke('workspace-editor:shell-close', id),
+    suggest: (path, text, line, character) => ipcRenderer.invoke('workspace-editor:language', path, text, line, character),
   },
   requestCommandCenter: (input) => ipcRenderer.invoke('command-center:request', input),
   workspaceBrowser: {

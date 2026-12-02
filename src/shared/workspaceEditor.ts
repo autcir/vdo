@@ -26,6 +26,29 @@ export interface WorkspaceMatch {
   text: string;
 }
 
+export interface WorkspaceGitState {
+  branch: string;
+  status: string;
+  patch: string;
+  stagedPatch: string;
+  stagedTree: string | null;
+}
+
+export type WorkspaceGitAction =
+  | { action: 'stage'; path: string }
+  | { action: 'commit'; message: string; stagedTree: string }
+  | { action: 'push'; branch: string };
+
+export interface WorkspaceTerminalUpdate {
+  output: string;
+  exitCode?: number;
+}
+
+export interface WorkspaceLanguageResult {
+  suggestions: string[];
+  diagnostics: { line: number; message: string; severity?: number }[];
+}
+
 export interface WorkspaceEditorBridge {
   cloneGitHub(slug: string): Promise<string | null>;
   currentFolder(): Promise<string | null>;
@@ -39,5 +62,12 @@ export interface WorkspaceEditorBridge {
   list(path: string): Promise<WorkspaceEntry[]>;
   read(path: string): Promise<WorkspaceText>;
   save(file: WorkspaceText): Promise<WorkspaceText>;
-  diff(): Promise<{ status: string; patch: string }>;
+  diff(): Promise<WorkspaceGitState>;
+  git(action: WorkspaceGitAction): Promise<string>;
+  startShell(cols: number, rows: number): Promise<string>;
+  readShell(id: string): Promise<WorkspaceTerminalUpdate>;
+  writeShell(id: string, text: string): Promise<void>;
+  resizeShell(id: string, cols: number, rows: number): Promise<void>;
+  closeShell(id: string): Promise<void>;
+  suggest(path: string, text: string, line: number, character: number): Promise<WorkspaceLanguageResult>;
 }

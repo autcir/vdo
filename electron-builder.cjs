@@ -36,7 +36,7 @@ function withDependencies(names, from = __dirname, found = new Set()) {
 // electron-vite bundles the main process, preload and renderer, so the packages they import are already in out/. Main
 // requires the update and Command Center backend dependencies at runtime, because electron-vite leaves dependencies external
 // in main and preload. app.asar keeps it and what it depends on and leaves out every other production dependency.
-const runtime = withDependencies(['electron-updater', 'express', '@babel/parser']);
+const runtime = withDependencies(['electron-updater', 'express', '@babel/parser', 'node-pty']);
 const bundled = [...withDependencies(Object.keys(require('./package.json').dependencies))].filter((name) => !runtime.has(name));
 
 module.exports = {
@@ -70,6 +70,7 @@ module.exports = {
     'NOTICE',
     'THIRD_PARTY_NOTICES.md',
     'licenses/THIRD_PARTY_LICENSES.txt',
+    'licenses/VDO_TERMINAL_LICENSES.txt',
     'licenses/LGPL-3.0.txt',
     'licenses/GPL-3.0.txt',
     'src/renderer/src/assets/fonts/Inter-OFL.txt',
@@ -83,7 +84,7 @@ module.exports = {
     .concat({ from: 'out/backend', to: 'backend' }, { from: 'out/backend/node_modules', to: 'backend/node_modules' }),
   // The Linux window icon and About panel (src/main/windows.ts appIcon). GTK draws About's icon from a real file, which it
   // can't read inside app.asar.
-  asarUnpack: ['resources/icon.png', 'resources/vdo.png'],
+  asarUnpack: ['resources/icon.png', 'resources/vdo.png', 'node_modules/node-pty/**/*'],
   npmRebuild: false,
   // vdo://<agent>?board=…&chat=… opens an agent chat from outside the app.
   protocols: [{ name: 'VDO', schemes: ['vdo'] }],
