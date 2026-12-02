@@ -1,6 +1,10 @@
 # VDO team pilot
 
-Use the real `autcir/yoji` checkout. In VDO attach its local clone to a project, select it in the new mission composer and choose Codex CLI. The runtime starts a Herdr workspace for the mission and records its native pane, source branch, base SHA and detached worktree. The worktree starts from the committed HEAD, so publish or explicitly commit changes you want another agent to see before starting a new mission.
+Use the real `autcir/vdo` checkout. In VDO attach its local clone to a project, select it in the new mission composer and choose Codex CLI. The runtime starts a Herdr workspace for the mission and records its native pane, source branch, base SHA and detached worktree. The worktree starts from the committed HEAD, so publish or explicitly commit changes you want another agent to see before starting a new mission.
+
+## First launch on a new clone
+
+Run `herdr status server --json` to check the local runtime. Open Codex CLI once from the clone and review its folder trust prompt. Select **Trust and continue** if you trust the checkout. Then start a new mission in VDO. If Herdr reports `agent_not_ready`, check whether Codex needs a folder trust decision or sign-in. VDO starts agents only after Herdr reports the CLI ready.
 
 ## Mission sequence
 
@@ -24,6 +28,6 @@ With Herdr running and Codex CLI authenticated, run `node --import tsx scripts/v
 
 ## Browser MCP for a compatible client
 
-Copy the temporary `curl.conf` path from the browser tool handoff. Configure a local stdio server with command `node` and arguments `/absolute/path/to/yoji/scripts/vdo-browser-mcp.mjs` and the temporary config path. The server exposes `inspect`, `click`, `fill` and `screenshot` for the same approved localhost preview. Revoke access to invalidate both the curl and MCP sessions. Use a fresh config path when the next mission opens a different preview.
+Copy the temporary `curl.conf` path from the browser tool handoff. Configure a local stdio server with command `node` and arguments `/absolute/path/to/vdo/scripts/vdo-browser-mcp.mjs` and the temporary config path. The server exposes `inspect`, `click`, `fill` and `screenshot` for the same approved localhost preview. Revoke access to invalidate both the curl and MCP sessions. Use a fresh config path when the next mission opens a different preview.
 
 The twelve engineering roles and their acceptance criteria live in `src/server/brain/verticals.ts`. Activate a role when it has a concrete handoff or a check to run.

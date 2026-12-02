@@ -25,6 +25,8 @@ In **Brain → Review**, enter the connected GitHub repository, pushed branch an
 
 ## Omarchy and Arch
 
+Get the x86_64 AppImage or Arch package from [GitHub Releases](https://github.com/autcir/vdo/releases). For the AppImage, make the file executable and run it. The Arch package also adds VDO to the application launcher.
+
 From an x86_64 checkout with dependencies installed, run `scripts/build-vdo-arch.sh`. It builds the AppImage and an Arch package under `dist/arch/`, including the VDO launcher and icon. The Arch package can be installed with `sudo pacman -U dist/arch/vdo-*.pkg.tar.zst`. On Omarchy, open **VDO · Virtual DevOps** from **Super + Space**.
 
 VDO uses its own desktop profile. Builds from the earlier pilot used the upstream profile directory. The workspace key is stored beside the state file and sealed by the system keyring when available. Keep the key and state file together when backing up. A corrupt file is preserved for recovery.
